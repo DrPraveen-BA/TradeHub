@@ -1,0 +1,9 @@
+pandas>=2.0
+numpy>=1.24
+pyyaml>=6.0
+requests>=2.31
+yfinance>=0.2.50
+feedparser>=6.0
+# optional
+kiteconnect>=5.0          # Zerodha orders (free Personal API) + data (Connect plan)
+# vaderSentiment>=3.3     # better news sentiment

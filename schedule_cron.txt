@@ -1,0 +1,8 @@
+# macOS / Linux: run `crontab -e` and paste (adjust the path). Times are IST if your machine is on IST.
+0 8 * * 1-5   cd ~/tradehub && python3 run.py premarket --no-open
+21 9 * * 1-5  cd ~/tradehub && python3 run.py opening
+14 9 * * 1-5  cd ~/tradehub && python3 run.py watch
+# one-tap trading: use this instead of the line above →  14 9 * * 1-5  cd ~/tradehub && python3 run.py autotrade
+31 12 * * 1-5 cd ~/tradehub && python3 run.py premarket --no-open
+45 18 * * *   cd ~/tradehub && python3 run.py daily
+0 10 * * 6    cd ~/tradehub && python3 run.py backtest --no-open

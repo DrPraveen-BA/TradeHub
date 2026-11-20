@@ -1,0 +1,13 @@
+# your secrets — never commit
+config.local.yaml
+data/kite_token.txt
+*.env
+# generated every run
+data/*
+!data/.gitkeep
+journal/*
+!journal/.gitkeep
+reports/*
+!reports/.gitkeep
+__pycache__/
+*.pyc

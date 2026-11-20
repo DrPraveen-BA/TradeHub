@@ -1,0 +1,12 @@
+# Copy to config.local.yaml (git-ignored) and fill in. Values here override config.yaml.
+broker:
+  mode: paper            # change to live only after 2+ weeks of paper trading
+  kite_api_key: ""
+  kite_api_secret: ""
+  static_ip: ""
+alerts:
+  ntfy_topic: ""
+  telegram_bot_token: ""
+  telegram_chat_id: ""
+crypto:
+  coingecko_api_key: ""

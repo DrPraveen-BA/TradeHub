@@ -1,0 +1,117 @@
+# ============================================================
+# TradeHub configuration — edit this file, not the code.
+# ============================================================
+
+account:
+  capital: 500000            # total trading capital in INR
+  risk_per_trade_pct: 1.0    # max % of capital lost if a stop is hit
+  max_open_positions: 6
+  max_portfolio_heat_pct: 5  # sum of open risk across positions
+  daily_loss_limit_pct: 2.0  # kill-switch: stop trading for the day beyond this
+  intraday_leverage: 5       # MIS leverage your broker gives (used only for margin check)
+
+data:
+  source: yfinance           # yfinance (free, delayed) | kite (needs Kite Connect API)
+  history_days: 400          # daily candles to download (needs >= 260 for 200-EMA + 52w)
+  cache_dir: data
+  cache_hours: 6             # reuse downloaded data within this window
+
+universe:
+  # nifty200 | fno | custom. Lists live in tradehub/universe.py
+  name: fno
+  custom: []                 # e.g. [RELIANCE, TCS, INFY] when name: custom
+
+scanners:
+  min_price: 50
+  min_avg_turnover_cr: 20    # 20-day average daily traded value, INR crore
+  swing:
+    breakout_lookback: 20
+    volume_surge: 1.5        # breakout day volume vs 20-day average
+    atr_stop_mult: 1.5
+    target_r: 2.0            # reward:risk
+  intraday:
+    min_atr_pct: 2.0         # daily ATR as % of price
+    top_n: 15
+
+fno:
+  enabled: true
+  indices: [NIFTY, BANKNIFTY, FINNIFTY]
+
+longterm:
+  min_market_cap_cr: 5000
+  top_n: 20
+
+ipo:
+  enabled: true
+  max_details: 25           # detail pages to research per run
+  # Your own RHP numbers go in ipo_manual.csv and override scraped data.
+
+news:
+  enabled: true
+  feeds:
+    - https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms
+    - https://www.moneycontrol.com/rss/marketreports.xml
+    - https://www.livemint.com/rss/markets
+    - https://www.business-standard.com/rss/markets-106.rss
+    - https://news.google.com/rss/search?q=NSE+stocks+India&hl=en-IN&gl=IN&ceid=IN:en
+
+broker:
+  mode: paper                # paper | live   (live places REAL orders via Kite)
+  kite_api_key: ""           # from developers.kite.trade
+  kite_api_secret: ""
+  access_token_file: data/kite_token.txt
+  # SEBI retail algo framework (in force since 1 Apr 2026): your API key must be
+  # linked to a STATIC IP registered with Zerodha, you log in (2FA) every day,
+  # and you must stay under 10 orders/second. TradeHub throttles to 5/s.
+  max_orders_per_sec: 5
+  static_ip: ""              # the static IP you registered in your Kite app (kite-setup checks it)
+  callback_port: 5000        # Kite app Redirect URL → http://127.0.0.1:5000/kite/callback
+
+approval:                    # one-tap trading (python run.py autotrade) — every order needs your tap
+  expiry_min: 5              # a ticket not approved within this many minutes is dropped
+  # Order plan: intraday = LIMIT entry at max-chase price → SL-M stop + LIMIT target on fill → square-off 15:12
+  #             futures   = protected MARKET entry → stop/target shifted by futures basis
+  #             index spread = buy leg LIMIT → sell leg LIMIT on fill (max loss = debit)
+
+alerts:
+  # Mobile push: install the free "ntfy" app, subscribe to a hard-to-guess topic, paste it here.
+  ntfy_topic: ""             # e.g. tradehub-praveen-7x9k2
+  ntfy_server: https://ntfy.sh
+  telegram_bot_token: ""
+  telegram_chat_id: ""
+  rules:                     # only ideas above these bars ping your phone
+    swing_min_score: 75
+    futures_min_score: 75
+    intraday_min_score: 70
+    min_confidence: 55       # weighted % of strategy evidence pointing the same way
+    options_min_regime: 40   # |regime score| needed before an options idea is pushed
+
+commodities:
+  enabled: true
+forex:
+  enabled: true              # only NSE/BSE/MSE-listed currency derivatives are legal for Indian residents
+crypto:
+  enabled: true
+  universe: 250              # coins ranked by market cap to analyse
+  chart_top: 20              # biggest coins that get full technical analysis + charts
+  coingecko_api_key: ""      # free "demo" key from coingecko.com/en/api avoids rate limits (recommended)
+
+live:                        # all-day scanner: python run.py watch
+  interval_min: 5            # minutes between scans (Kite users can use 2-3)
+  min_score: 75              # only signals at/above this score reach your phone (85+ = urgent)
+  max_alerts_day: 12
+  max_per_cycle: 3
+  cooldown_min: 45           # no repeat alert for the same stock + direction within this window
+  last_entry: "14:45"        # no new intraday entries after this time
+  movers_pct: 1.0            # stage-1 filter: |% change| or 2x volume or live OI spurt
+  index_options: true        # Nifty / Bank Nifty debit-spread alerts
+  spread_width_steps: 4      # 4 strikes wide (200 pts Nifty, 400 pts Bank Nifty)
+  index_lots: {NIFTY: 65, BANKNIFTY: 30}   # verify current NSE lot sizes
+
+charts:
+  watchlist: [RELIANCE, HDFCBANK, ICICIBANK, INFY, TCS, SBIN]   # always charted, plus the day's best ideas
+  max_symbols: 60
+
+report:
+  output_dir: reports
+  open_in_browser: true

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TradeHub today</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  a confident morning companion: one verdict, then the plays, then everything else, calm and exact
+   IDEA   the day's rangoli: each morning the market draws a new kolam on your doorstep
+   PICTURE a generated kolam whose five rings light up with trend, momentum, breadth, volatility and flows
+   COLOUR+TYPE peacock field, marigold petals, rani-pink accent; Syne for the voice, Figtree for figures
+   LAYOUT peacock hero band (verdict left, kolam right) → Nifty chart → plays → sectors → IPOs + calendar → beyond stocks → headlines */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0a1d21);--ink:light-dark(#13262b,#e6f0ef);--mute:light-dark(#4d6468,#9fb6b8);
+ --panel:light-dark(#eaf3f2,#112d31);--line:light-dark(#d3e2e1,#1f4146);
+ --pea:light-dark(#0f4c5c,#0b3945);--pea2:light-dark(#0b3d4a,#082c35);--mari:#f2b134;--rani:light-dark(#c92d63,#ff5c93);
+ --up:light-dark(#11804f,#3fcc90);--dn:light-dark(#c13e2b,#ff7d68);--onpea:#eef7f5}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:Syne,Figtree,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+h2{font-size:clamp(26px,3.2vw,36px);font-weight:700}
+h3{font-size:19px;font-weight:700}
+a{color:var(--rani)}a:focus-visible,button:focus-visible{outline:3px solid var(--mari);outline-offset:2px;border-radius:6px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{color:var(--mute);margin:8px 0 22px;max-width:62ch}
+.up{color:var(--up)}.dn{color:var(--dn)}.nw{white-space:nowrap}
+/* hero */
+.hero{background:radial-gradient(120% 90% at 85% 40%,#14657a 0%,var(--pea) 46%,var(--pea2) 100%);color:var(--onpea);padding-top:18px}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;max-width:1240px;margin:0 auto 26px}
+.brand{display:flex;align-items:center;gap:10px;font:800 22px Syne,sans-serif;color:var(--onpea);text-decoration:none}
+.top nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.top nav a{color:var(--onpea);text-decoration:none;padding:10px 12px;border-radius:999px;font-weight:600;font-size:15px;opacity:.85}
+.top nav a:hover{opacity:1;background:#ffffff1a}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:#ffffff17;font-size:14px}
+.pill i{width:9px;height:9px;border-radius:50%;background:#5fe3a6;box-shadow:0 0 0 4px #5fe3a633}
+.pill.bad i{background:var(--mari);box-shadow:0 0 0 4px #f2b13433}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center;max-width:1240px;margin:0 auto}
+.date{font-weight:600;opacity:.8;margin:0 0 10px}
+.hero h1{font-size:clamp(40px,5.6vw,68px);font-weight:800;letter-spacing:-.01em}
+.verdict{font-size:18px;margin:16px 0 26px;max-width:46ch;opacity:.92}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#ffffff26;border-radius:16px;overflow:hidden}
+.stats div{background:var(--pea2);padding:14px 16px}
+.stats b{display:block;font:700 clamp(20px,2.2vw,26px) Syne,sans-serif;white-space:nowrap}
+.stats span{font-size:14px;opacity:.78}.stats em{font-style:normal;font-size:14px;font-weight:600}
+.hero .up{color:#7cf0bb}.hero .dn{color:#ffab9c}
+.kolam{position:relative;aspect-ratio:1;max-width:520px;width:100%;justify-self:center}
+.kolam svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px;max-width:520px;justify-self:center;width:100%}
+.legend div{font-size:13px;opacity:.9;text-align:center}.legend b{display:block;font:700 18px Syne,sans-serif;color:var(--mari)}
+.ringnote{font-size:13px;opacity:.75;text-align:center;margin:8px auto 0;max-width:46ch}
+.warn{max-width:1240px;margin:18px auto 0;background:#ffffff14;border-left:4px solid var(--mari);padding:10px 14px;border-radius:8px}
+.petal{transition:fill .5s ease}
+@media (prefers-reduced-motion:reduce){.petal{transition:none}}
+/* chart */
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.idx{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:14px;font-size:15px}
+.idx b{font-weight:600}
+/* plays */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 18px}
+.tabs button{font:600 15px Figtree,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--rani);border-color:var(--rani);color:#fff}
+.play{display:grid;grid-template-columns:minmax(150px,1.1fr) 110px minmax(0,1.3fr) minmax(0,1.6fr);gap:18px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
+.sym{font:700 20px Syne,sans-serif}.sym small{display:block;font:500 13px Figtree,sans-serif;color:var(--mute)}
+.act{display:inline-block;font-weight:700;font-size:13px;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.act.b{background:light-dark(#d9f2e6,#123d2c);color:var(--up)}.act.s{background:light-dark(#fbe1dc,#43201b);color:var(--dn)}.act.w{background:var(--panel);color:var(--mute)}
+.meter{height:6px;background:var(--panel);border-radius:6px;margin-top:6px;overflow:hidden}.meter i{display:block;height:100%;background:var(--mari);border-radius:6px}
+.lv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:14px}
+.lv span{display:block;color:var(--mute);font-size:13px}.lv b{white-space:nowrap}
+.why{font-size:14px;color:var(--mute)}.why strong{color:var(--ink);font-weight:600}
+.empty{padding:28px;border:1.5px dashed var(--line);border-radius:14px;color:var(--mute)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.opt{background:var(--panel);border-radius:14px;padding:16px}.opt p{margin:6px 0 0;color:var(--mute);font-size:14px}
+/* sectors */
+.heat{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.tile{border-radius:12px;padding:12px 14px;color:#fff;min-height:92px;display:flex;flex-direction:column;justify-content:space-between}
+.tile b{font-size:15px;font-weight:600}.tile span{font:700 22px Syne,sans-serif}.tile small{font-size:12.5px;opacity:.88}
+/* two col */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:clamp(24px,4vw,56px)}
+.ev{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:4px 14px;padding:12px 0;border-top:1px solid var(--line)}
+.ev time{font:700 15px Syne,sans-serif;color:var(--rani);line-height:1.2}.ev small{display:block;color:var(--mute);font-size:13.5px}
+.ipo{padding:16px 0;border-top:1px solid var(--line)}
+.ipo header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
+.sc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:10px 0 6px;font-size:14px}
+.flag{font-size:13.5px;color:var(--dn);margin:4px 0 0}
+/* beyond */
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,3vw,36px)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-weight:600;color:var(--mute);font-size:13px;text-align:left;padding:6px 0;border-bottom:1px solid var(--line)}
+td{padding:8px 0;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right;white-space:nowrap}
+.fng{display:flex;align-items:flex-end;gap:16px;margin:8px 0 14px}.fng b{font:800 54px/1 Syne,sans-serif;color:var(--mari)}
+.wk{display:flex;gap:3px;align-items:flex-end;height:44px}.wk i{width:10px;background:var(--rani);border-radius:3px 3px 0 0;opacity:.75}
+.note{font-size:13.5px;color:var(--mute)}
+.news a{display:grid;grid-template-columns:12px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
+.news a:hover b{text-decoration:underline}.news i{width:10px;height:10px;border-radius:50%;margin-top:7px}
+.news small{display:block;color:var(--mute);font-size:13.5px}
+.cols2{columns:2 380px;column-gap:48px}.cols2 a{break-inside:avoid}
+footer{background:var(--pea2);color:var(--onpea);font-size:14px}footer a{color:var(--mari)}
+.alt{background:var(--panel)}
+.scroll{overflow-x:auto}
+@media(max-width:900px){.hgrid,.two,.three{grid-template-columns:minmax(0,1fr)}.play{grid-template-columns:minmax(0,1fr) auto}.play .lv,.play .why{grid-column:1/-1}}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.top nav{margin-left:0;width:100%}.legend b{font-size:16px}.lv{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}}
+</style>
+</head>
+<body>
+<header class="hero band" id="top">
+  <div class="top">
+    <a class="brand" href="#top"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><g fill="none" stroke="#f2b134" stroke-width="2.2"><circle cx="15" cy="15" r="12"/><path d="M15 3c4 6 4 18 0 24M3 15c6-4 18-4 24 0"/></g><circle cx="15" cy="15" r="2.6" fill="#ff5c93"/></svg>TradeHub</a>
+    <span class="pill" id="fresh"><i></i><span>Checking data…</span></span>
+    <nav aria-label="Sections"><a href="#plays">Plays</a><a href="#sectors">Sectors</a><a href="#ipos">IPOs</a><a href="#beyond">Commodities, forex, crypto</a><a href="#news">Headlines</a></nav>
+  </div>
+  <div class="hgrid">
+    <div>
+      <p class="date" id="date"></p>
+      <h1 id="headline">Today's market</h1>
+      <p class="verdict" id="verdict"></p>
+      <div class="stats" id="stats"></div>
+    </div>
+    <div>
+      <div class="kolam" role="img" aria-label="Today's market kolam: five rings for trend, momentum, breadth, volatility and flows" id="kolam"></div>
+      <div class="legend" id="legend"></div>
+      <p class="ringnote">Rings from the centre out, each scored 0–100. More marigold petals means more support for buyers.</p>
+    </div>
+  </div>
+  <div id="warnings"></div>
+</header>
+
+<section class="band" aria-labelledby="nh">
+  <div class="wrap">
+    <h2 id="nh">Nifty 50, last six months</h2>
+    <p class="lede" id="nlede"></p>
+    <div class="fig" id="nfig"><svg id="nsvg"></svg></div>
+    <div class="idx" id="indices"></div>
+  </div>
+</section>
+
+<section class="band alt" id="plays" aria-labelledby="ph">
+  <div class="wrap">
+    <h2 id="ph">Today's plays</h2>
+    <p class="lede">Ranked by TradeHub's 12-strategy engine, sized to your risk. Entry, stop and targets are the plan; confidence is how much of the evidence agrees.</p>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="playlist" role="tabpanel"></div>
+  </div>
+</section>
+
+<section class="band" id="sectors" aria-labelledby="sh">
+  <div class="wrap">
+    <h2 id="sh">Where the money is moving</h2>
+    <p class="lede" id="slede">Sector moves today. Colour shows the day's change; the label says where each sector sits in its rotation cycle.</p>
+    <div class="heat" id="heat"></div>
+  </div>
+</section>
+
+<section class="band alt" id="ipos">
+  <div class="wrap two">
+    <div><h2>Coming up</h2><p class="lede">Dates worth planning around.</p><div id="events"></div></div>
+    <div><h2>IPOs open now</h2><p class="lede">Long-term score weighs the business; listing score weighs GMP and demand. A red flag rules out holding.</p><div id="ipolist"></div></div>
+  </div>
+</section>
+
+<section class="band" id="beyond" aria-labelledby="bh">
+  <div class="wrap">
+    <h2 id="bh">Beyond stocks</h2>
+    <p class="lede">Commodities and the forex pairs you can legally trade in India, plus the crypto mood.</p>
+    <div class="three">
+      <div><h3>Commodities</h3><div class="scroll" id="com"></div></div>
+      <div><h3>Forex</h3><div class="scroll" id="fx"></div><p class="note">Only INR pairs and the three crosses on NSE/BSE are legal for residents. Offshore forex apps are not.</p></div>
+      <div><h3>Crypto mood</h3><div id="cr"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="news" aria-labelledby="hh">
+  <div class="wrap">
+    <h2 id="hh">Headlines that move prices</h2>
+    <p class="lede">Green dot: positive for the stocks named; red: negative; grey: neutral.</p>
+    <div class="news cols2" id="newslist"></div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap" id="foot"></div>
+</footer>
+
+<script id="th-data" type="application/json">__TRADEHUB_DATA__</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('th-data').textContent);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num = (v, d = 2) => v == null || isNaN(v) ? '—' : Number(v).toLocaleString('en-IN', {maximumFractionDigits: d, minimumFractionDigits: Math.abs(v) < 10 && d ? Math.min(d, 2) : 0});
+const pct = v => v == null ? '—' : `<span class="${v >= 0 ? 'up' : 'dn'} nw">${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}%</span>`;
+const R = D.regime || {}, P = R.parts || {}, N = R.nifty || {}, F = R.flows || {}, B = R.breadth || {}, V = R.vix || {};
+
+/* freshness */
+const fp = $('fresh');
+if (D.tradeable) fp.querySelector('span').textContent = `Updated ${D.generated}`;
+else { fp.classList.add('bad'); fp.querySelector('span').textContent = 'Some data is out of date'; }
+$('date').textContent = D.date + (D.demo ? ' (demo data)' : '');
+
+/* verdict */
+const heads = {'STRONG BULL': 'Buyers own the tape today.', 'BULLISH': 'The wind is behind buyers.', 'NEUTRAL': 'Choppy water. Trade small.',
+  'BEARISH': 'Sellers have the upper hand.', 'STRONG BEAR': 'Protect your capital first.'};
+$('headline').textContent = heads[R.label] || 'Today’s market';
+const sc = R.score ?? 0;
+$('verdict').textContent = `Regime score ${sc > 0 ? '+' : ''}${Math.round(sc)} on a −100 to +100 scale, so size new positions at ${R.size_multiplier ?? 1}× your normal risk and favour ${R.bias === 'short' ? 'shorts' : R.bias === 'long' ? 'longs' : 'neither side'}.`;
+$('stats').innerHTML = [
+  [num(N.close, 0), 'Nifty 50', pct(N['chg%'])],
+  [num(V.level, 1), 'India VIX', V['chg5d%'] == null ? '' : `<em class="${V['chg5d%'] <= 0 ? 'up' : 'dn'}">${V['chg5d%'] > 0 ? '+' : '−'}${Math.abs(V['chg5d%']).toFixed(1)}% in 5 days</em>`],
+  [`₹${num(F.fii_today, 0)} cr`, 'FII net today', F.fii_5d == null ? '' : `<em>₹${num(F.fii_5d, 0)} cr over 5 days</em>`],
+  [`${B.advances ?? '—'} : ${B.declines ?? '—'}`, 'Stocks up : down', `<em>${B.new_52w_highs ?? 0} new 52-week highs</em>`]
+].map(([v, l, e]) => `<div><span>${l}</span><b>${v}</b>${e}</div>`).join('');
+if ((R.warnings || []).length || !D.tradeable) {
+  const w = (R.warnings || []).map(esc);
+  if (!D.tradeable) w.unshift(`Out of date: ${esc(D.stale.join(', '))}. Trade ideas are hidden until the next run gets fresh data.`);
+  $('warnings').innerHTML = w.map(x => `<p class="warn">${x}</p>`).join('');
+}
+
+/* kolam: five rings of petals, lit in proportion to each regime part */
+const rings = [['Trend', P.trend], ['Momentum', P.momentum], ['Breadth', P.breadth], ['Volatility', P.volatility], ['Flows', P.flows]];
+{
+  let g = '', dots = '';
+  for (let x = -4; x <= 4; x++) for (let y = -4; y <= 4; y++) dots += `<circle cx="${200 + x * 46}" cy="${200 + y * 46}" r="1.6" fill="#ffffff" opacity=".22"/>`;
+  rings.forEach(([name, v], k) => {
+    const r = 68 + k * 30, n = 14 + k * 6, lit = Math.round((Math.max(0, Math.min(100, v ?? 0)) / 100) * n);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 360 - 90 + (k % 2 ? 180 / n : 0);
+      g += `<ellipse class="petal" data-lit="${i < lit ? 1 : 0}" data-o="${k * 60 + i * 18}" cx="${200 + r}" cy="200" rx="${9 + k}" ry="${3.6 + k * .4}" transform="rotate(${a.toFixed(2)} 200 200)" fill="#ffffff22"/>`;
+    }
+    g += `<circle cx="200" cy="200" r="${r + 15}" fill="none" stroke="#ffffff" stroke-opacity=".08"/>`;
+  });
+  const col = sc >= 0 ? '#7cf0bb' : '#ffab9c';
+  $('kolam').innerHTML = `<svg viewBox="0 0 400 400" aria-hidden="true">${dots}
+    <circle cx="200" cy="200" r="196" fill="none" stroke="#f2b134" stroke-opacity=".35" stroke-dasharray="2 7"/>${g}
+    <circle cx="200" cy="200" r="50" fill="#0a2f39"/><circle cx="200" cy="200" r="50" fill="none" stroke="#f2b134" stroke-width="2"/>
+    <text x="200" y="207" text-anchor="middle" font-family="Syne,sans-serif" font-weight="800" font-size="34" fill="${col}">${sc > 0 ? '+' : ''}${Math.round(sc)}</text>
+    <text x="200" y="228" text-anchor="middle" font-family="Figtree,sans-serif" font-weight="600" font-size="11" fill="#eef7f5" opacity=".85">${esc((R.label || '').toLowerCase())}</text></svg>`;
+  $('legend').innerHTML = rings.map(([n, v]) => `<div><b>${v ?? '—'}</b>${n}</div>`).join('');
+  const petals = [...document.querySelectorAll('.petal')];
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  petals.forEach(p => { if (p.dataset.lit === '1') { if (still) p.setAttribute('fill', '#f2b134'); else setTimeout(() => p.setAttribute('fill', '#f2b134'), 300 + +p.dataset.o); } });
+}
+
+/* nifty chart */
+const S = D.series || [];
+$('nlede').textContent = N.support ? `Support near ${num(N.support, 0)}, resistance near ${num(N.resistance, 0)}. RSI ${num(N.rsi, 0)}; price is ${N.close > N.ema200 ? 'above' : 'below'} its 200-day average (${num(N.ema200, 0)}).` : '';
+const nsvg = $('nsvg');
+const drawN = () => {
+  const W = nsvg.clientWidth, H = nsvg.clientHeight; if (!W || S.length < 2) return;
+  const narrow = W < 520, pl = 6, pr = narrow ? 64 : 92, pt = 14, pb = 26;
+  const vals = S.map(p => p.c).concat([N.support, N.resistance].filter(Boolean));
+  const lo = Math.min(...vals) * .995, hi = Math.max(...vals) * 1.005;
+  const x = i => pl + (i / (S.length - 1)) * (W - pl - pr), y = v => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
+  const line = S.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.c).toFixed(1)}`).join('');
+  const lvl = (v, t, c) => v ? `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="5 5" stroke-width="1.4"/><text x="${W - pr + 8}" y="${y(v) + 4}" font-size="12.5" fill="${c}">${narrow ? '' : t + ' '}${num(v, 0)}</text>` : '';
+  const ticks = narrow ? '' : [0, .25, .5, .75, 1].map(f => { const i = Math.round(f * (S.length - 1)); return `<text x="${x(i)}" y="${H - 6}" font-size="12.5" fill="var(--mute)" text-anchor="${f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}">${S[i].d}</text>`; }).join('');
+  const last = S[S.length - 1];
+  nsvg.innerHTML = `<defs><linearGradient id="ng" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#0f4c5c" stop-opacity=".28"/><stop offset="1" stop-color="#0f4c5c" stop-opacity="0"/></linearGradient></defs>
+    <path d="${line}L${x(S.length - 1)},${H - pb}L${x(0)},${H - pb}Z" fill="url(#ng)"/>
+    <path d="${line}" fill="none" stroke="var(--rani)" stroke-width="2.2" stroke-linejoin="round"/>
+    ${lvl(N.resistance, 'Resistance', 'var(--dn)')}${lvl(N.support, 'Support', 'var(--up)')}
+    <circle cx="${x(S.length - 1)}" cy="${y(last.c)}" r="4.5" fill="var(--rani)"/>${ticks}`;
+};
+const nro = new ResizeObserver(drawN); nro.observe(nsvg);
+$('indices').innerHTML = (D.indices || []).map(r => `<span><b>${esc(r.Index)}</b> ${num(r.Close, 0)} ${pct(r['1D%'])}</span>`).join('') +
+  (D.global || []).slice(0, 5).map(r => `<span><b>${esc(r.Market)}</b> ${pct(r['1D%'])}</span>`).join('');
+
+/* plays */
+const spark = a => { if (!a || a.length < 2) return ''; const lo = Math.min(...a), hi = Math.max(...a), w = 90, h = 26;
+  const d = a.map((v, i) => `${i ? 'L' : 'M'}${(i / (a.length - 1) * w).toFixed(1)},${(h - 2 - (v - lo) / ((hi - lo) || 1) * (h - 4)).toFixed(1)}`).join('');
+  return `<svg width="${w}" height="${h}" aria-hidden="true" style="display:block;margin-top:6px"><path d="${d}" fill="none" stroke="${a[a.length - 1] >= a[0] ? 'var(--up)' : 'var(--dn)'}" stroke-width="1.8"/></svg>`; };
+const actCls = a => /BUY|ACCUM|LONG/.test(a) ? 'b' : /SELL|SHORT|AVOID|EXIT/.test(a) ? 's' : 'w';
+const lv = (pairs) => `<div class="lv">${pairs.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('')}</div>`;
+const pickRow = r => `<div class="play"><div class="sym">${esc(r.Symbol)}<small>${esc(r.Regime || '')} market</small>${spark(r.spark)}</div>
+  <div><span class="act ${actCls(r.Action)}">${esc(r.Action)}</span><div class="meter" title="Confidence ${r.Confidence}%"><i style="width:${r.Confidence || 0}%"></i></div><small class="note">${r.Confidence ?? '—'}% agree</small></div>
+  ${lv([['Entry', num(r.Entry)], ['Stop', num(r.Stop)], ['Target 1', num(r.T1)], ['Target 2', num(r.T2)]])}
+  <div class="why"><strong>${esc(r['Top reasons'] || '')}</strong><br>${esc(r.Rule || '')}</div></div>`;
+const futRow = r => `<div class="play"><div class="sym">${esc(r.Symbol)}<small>${esc(r.Sector || '')}, expiry ${esc(r.Expiry || '')}</small></div>
+  <div><span class="act ${r.Side === 'LONG' ? 'b' : 's'}">${esc(r['OI signal'])}</span><div class="meter"><i style="width:${Math.min(100, r.Score || 0)}%"></i></div><small class="note">score ${r.Score}, OI ${r['OI%'] > 0 ? '+' : ''}${r['OI%']}%</small></div>
+  ${lv([['Futures', num(r['Fut price'])], ['Stop', num(r.Stop)], ['Target 1', num(r.T1)], ['Lot', num(r.Lot, 0)]])}
+  <div class="why"><strong>${r['Lots @ your risk'] ? `${r['Lots @ your risk']} lot(s) fit your risk, margin about ₹${num(r['Est. margin ₹'], 0)}` : 'Doesn’t fit your risk at one lot'}</strong><br>${esc(r.Note || '')}</div></div>`;
+const tabs = [
+  ['intraday', 'Intraday', () => (D.picks.intraday || []).map(pickRow)],
+  ['swing', 'Swing', () => (D.picks.swing || []).map(pickRow)],
+  ['futures', 'Futures', () => (D.futures || []).map(futRow)],
+  ['options', 'Index options', () => Object.entries(D.options || {}).map(([idx, list]) => (list || []).map(o => `<div class="opt"><h3>${esc(idx)}: ${esc(o.name)}</h3><p><b>${esc(o.legs)}</b></p><p>${esc(o.why)}</p></div>`).join('')).filter(Boolean).map(h => `<div class="opts">${h}</div>`)],
+  ['long', 'Long-term', () => (D.picks.long || []).map(pickRow)]
+];
+let cur = 'intraday';
+try { cur = localStorage.getItem('th-tab') || cur; } catch (e) {}
+const showTab = id => {
+  cur = tabs.some(t => t[0] === id) ? id : 'intraday';
+  try { localStorage.setItem('th-tab', cur); } catch (e) {}
+  $('tabs').innerHTML = tabs.map(([k, l]) => `<button role="tab" id="tab-${k}" aria-selected="${k === cur}" data-t="${k}">${l}</button>`).join('');
+  const t = tabs.find(t => t[0] === cur);
+  const rows = D.tradeable ? t[2]() : [];
+  $('playlist').innerHTML = rows.length ? rows.join('') : `<p class="empty">${D.tradeable ? 'No setup clears the bar today. Sitting out is a position too; the live scanner will alert you if one appears.' : 'Hidden because some data is out of date. Run the daily update again once markets data refreshes.'}</p>`;
+};
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.t); });
+showTab(cur);
+
+/* sectors */
+const heatCol = v => { const t = Math.max(-1, Math.min(1, (v || 0) / 2.5)); return t >= 0 ? `color-mix(in oklab, #11804f ${30 + t * 70}%, #3d5c61)` : `color-mix(in oklab, #c13e2b ${30 - t * 70}%, #3d5c61)`; };
+const secs = [...(D.sectors || [])].sort((a, b) => (b['1D%'] ?? 0) - (a['1D%'] ?? 0));
+$('heat').innerHTML = secs.map(s => `<div class="tile" style="background:${heatCol(s['1D%'])}"><b>${esc(s.Sector)}</b><span>${s['1D%'] >= 0 ? '+' : '−'}${Math.abs(s['1D%'] ?? 0).toFixed(2)}%</span><small>${esc(s.Quadrant || '')}, ${s['1M%'] >= 0 ? '+' : '−'}${Math.abs(s['1M%'] ?? 0).toFixed(1)}% this month</small></div>`).join('');
+
+/* events + ipos */
+$('events').innerHTML = (D.events || []).map(e => { const [dw, dd, mm] = String(e.date).split(' ');
+  return `<div class="ev"><time>${esc(dd || '')} ${esc(mm || '')}<small>${esc(dw || '')}</small></time><div>${esc(e.event)}<small>${esc(e.impact)}</small></div></div>`; }).join('') || '<p class="empty">No events on file. Add them to events.csv.</p>';
+$('ipolist').innerHTML = (D.ipos || []).map(i => `<article class="ipo"><header><h3>${esc(i.IPO)}</h3><span class="act ${/HOLD/.test(i.Verdict) ? 'b' : /AVOID|SKIP/.test(i.Verdict) ? 's' : 'w'}">${esc(i.Verdict)}</span></header>
+  <div class="note">${esc(i.Type)}, ₹${num(i.PriceLo, 0)}–${num(i.PriceHi, 0)}, closes ${esc(i.Close)}${i.MinAmount ? `, minimum ₹${num(i.MinAmount, 0)}` : ''}</div>
+  <div class="sc"><div>Long-term <b>${i.LT ?? '—'}</b><div class="meter"><i style="width:${i.LT || 0}%"></i></div></div><div>Listing <b>${i.List ?? '—'}</b><div class="meter"><i style="width:${i.List || 0}%"></i></div></div><div>GMP <b>${pct(i['GMP%'])}</b><div class="note">${i.sub && i.sub.Total ? `subscribed ${i.sub.Total}×` : 'subscription pending'}</div></div></div>
+  ${(i.Flags || []).map(f => `<p class="flag">${esc(f)}</p>`).join('')}</article>`).join('') || '<p class="empty">No mainboard or SME IPO is open today.</p>';
+
+/* beyond stocks */
+const tbl = (rows, cols) => rows.length ? `<table><thead><tr>${cols.map(c => `<th class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${cols.map(c => `<td class="${c[2] || ''}">${c[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p class="empty">No data in this run.</p>';
+const actTxt = a => `<span class="act ${actCls(a || '')}">${esc(a || '—')}</span>`;
+$('com').innerHTML = tbl(D.commodities || [], [['Commodity', r => esc(r.Commodity)], ['1 day', r => pct(r['1D%']), 'n'], ['View', r => actTxt(r.Action), 'n']]);
+$('fx').innerHTML = tbl(D.forex || [], [['Pair', r => esc(r.Pair)], ['Rate', r => num(r.Rate, 4), 'n'], ['1 day', r => pct(r['1D%']), 'n'], ['View', r => actTxt(r.Action), 'n']]);
+const C = D.crypto || {};
+const wk = (C.fng_week || []).map(v => `<i style="height:${Math.max(4, v * .44)}px" title="${v}"></i>`).join('');
+$('cr').innerHTML = `<div class="fng"><b>${C.fng ?? '—'}</b><div><div class="wk" aria-label="Fear and greed, last 8 days">${wk}</div><div class="note">${esc(C.fng_label || '')} on a 0–100 fear and greed scale</div></div></div>
+  <p class="note">Total market $${num(C.mcap_t, 2)} trillion, ${C.chg24 == null ? '' : (C.chg24 >= 0 ? 'up ' : 'down ') + Math.abs(C.chg24) + '% in 24 hours'}; Bitcoin is ${num(C.btc_dom, 1)}% of it.</p>
+  ${tbl(C.leaders || [], [['Leading', r => esc(r.Coin)], ['7 days', r => pct(r['7d%']), 'n'], ['Score', r => num(r.Score, 0), 'n']])}
+  <p class="note">Crypto gains are taxed at 30% plus 1% TDS in India.</p>`;
+
+/* news */
+$('newslist').innerHTML = (D.news || []).map(n => `<a href="${esc(n.link && n.link !== '#' ? n.link : '#news')}"><i style="background:${n.sentiment > .2 ? 'var(--up)' : n.sentiment < -.2 ? 'var(--dn)' : 'var(--line)'}"></i><span><b>${esc(n.title)}</b><small>${esc(n.source || '')}${(n.tickers || []).length ? ', ' + esc(n.tickers.join(', ')) : ''}</small></span></a>`).join('') || '<p class="empty">No headlines in this run.</p>';
+
+$('foot').innerHTML = `<p><b>TradeHub</b> refreshes every trading day: premarket at 8:00 and the full run at 6:45 PM. This page was built ${esc(D.generated)} for the ${esc(D.session)} session.</p>
+  <p>Open the <a href="../latest.html">full research dashboard</a> for charts, backtests and every table. Research only, not investment advice; every order still needs your approval.</p>`;
+}
+</script>
+</body>
+</html>
