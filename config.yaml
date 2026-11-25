@@ -115,3 +115,5 @@ charts:
 report:
   output_dir: reports
   open_in_browser: true
+  home_page_first: true      # open the daily home page (reports/site/index.html) instead of the full dashboard
+  dashboard_url: ""          # set by the cloud refresh to the published dashboard link; blank = ../latest.html

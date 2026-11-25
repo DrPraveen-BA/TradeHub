@@ -34,6 +34,22 @@ Every `daily` / `premarket` run also builds `reports/site/index.html`, a home pa
 
 If critical data is stale, the page says so and hides the plays. Set `report.home_page_first: false` to open the full dashboard first instead.
 
+## Refreshing in the cloud (phone link updates by itself)
+
+A scheduled task can rebuild TradeHub every weekday and republish both pages: the home page and the full dashboard with all its tabs.
+It runs `bash cloud/refresh.sh premarket` at 8:05 AM and `bash cloud/refresh.sh daily` at 6:50 PM.
+
+It needs two things:
+1. The code on GitHub.
+2. These data hosts allowed for Claude's cloud. On claude.ai, go to Settings > Capabilities > allowed domains:
+   - query1.finance.yahoo.com, query2.finance.yahoo.com, fc.yahoo.com
+   - www.nseindia.com, nsearchives.nseindia.com, archives.nseindia.com
+   - api.coingecko.com, api.llama.fi, api.alternative.me, www.cftc.gov
+   - news.google.com, www.ipowatch.in, www.moneycontrol.com, economictimes.indiatimes.com, www.livemint.com, www.business-standard.com
+
+`python cloud/check_access.py` lists any host that is still blocked.
+If prices are unreachable, nothing is published, and the page itself warns that its data is old instead of showing stale ideas.
+
 ## Keys stay out of git
 
 Put API keys and tokens in `config.local.yaml` (copy `config.local.example.yaml`); it overrides `config.yaml` and is git-ignored.

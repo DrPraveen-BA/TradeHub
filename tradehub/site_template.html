@@ -201,6 +201,22 @@ if (D.tradeable) fp.querySelector('span').textContent = `Updated ${D.generated}`
 else { fp.classList.add('bad'); fp.querySelector('span').textContent = 'Some data is out of date'; }
 $('date').textContent = D.date + (D.demo ? ' (demo data)' : '');
 
+/* is this page itself out of date? (the refresh didn't run) */
+{
+  const ist = new Date(Date.now() + (330 + new Date().getTimezoneOffset()) * 60000);
+  const hol = new Set(D.holidays || []);
+  const iso = d => d.toISOString().slice(0, 10);
+  const d = new Date(Date.UTC(ist.getFullYear(), ist.getMonth(), ist.getDate()));
+  if (ist.getHours() * 60 + ist.getMinutes() < 16 * 60) d.setUTCDate(d.getUTCDate() - 1);   // today's close not in yet
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6 || hol.has(iso(d))) d.setUTCDate(d.getUTCDate() - 1);
+  const want = iso(d), have = String(D.session || '').slice(0, 10);
+  if (have && have < want && !D.demo) {
+    fp.classList.add('bad');
+    fp.querySelector('span').textContent = `Old data: ${have}`;
+    D.tradeable = false; D.stale = [`the ${want} session (this page still shows ${have}; the scheduled refresh didn't run)`];
+  }
+}
+
 /* verdict */
 const heads = {'STRONG BULL': 'Buyers own the tape today.', 'BULLISH': 'The wind is behind buyers.', 'NEUTRAL': 'Choppy water. Trade small.',
   'BEARISH': 'Sellers have the upper hand.', 'STRONG BEAR': 'Protect your capital first.'};
@@ -213,8 +229,9 @@ $('stats').innerHTML = [
   [`₹${num(F.fii_today, 0)} cr`, 'FII net today', F.fii_5d == null ? '' : `<em>₹${num(F.fii_5d, 0)} cr over 5 days</em>`],
   [`${B.advances ?? '—'} : ${B.declines ?? '—'}`, 'Stocks up : down', `<em>${B.new_52w_highs ?? 0} new 52-week highs</em>`]
 ].map(([v, l, e]) => `<div><span>${l}</span><b>${v}</b>${e}</div>`).join('');
-if ((R.warnings || []).length || !D.tradeable) {
+if ((R.warnings || []).length || !D.tradeable || D.demo) {
   const w = (R.warnings || []).map(esc);
+  if (D.demo) w.unshift('Sample data, not today\u2019s market. Live numbers appear once the daily refresh is connected.');
   if (!D.tradeable) w.unshift(`Out of date: ${esc(D.stale.join(', '))}. Trade ideas are hidden until the next run gets fresh data.`);
   $('warnings').innerHTML = w.map(x => `<p class="warn">${x}</p>`).join('');
 }
@@ -331,7 +348,7 @@ $('cr').innerHTML = `<div class="fng"><b>${C.fng ?? '—'}</b><div><div class="w
 $('newslist').innerHTML = (D.news || []).map(n => `<a href="${esc(n.link && n.link !== '#' ? n.link : '#news')}"><i style="background:${n.sentiment > .2 ? 'var(--up)' : n.sentiment < -.2 ? 'var(--dn)' : 'var(--line)'}"></i><span><b>${esc(n.title)}</b><small>${esc(n.source || '')}${(n.tickers || []).length ? ', ' + esc(n.tickers.join(', ')) : ''}</small></span></a>`).join('') || '<p class="empty">No headlines in this run.</p>';
 
 $('foot').innerHTML = `<p><b>TradeHub</b> refreshes every trading day: premarket at 8:00 and the full run at 6:45 PM. This page was built ${esc(D.generated)} for the ${esc(D.session)} session.</p>
-  <p>Open the <a href="../latest.html">full research dashboard</a> for charts, backtests and every table. Research only, not investment advice; every order still needs your approval.</p>`;
+  <p>Open the <a href="${esc(D.dashboard_url)}">full research dashboard</a> for charts, backtests and every table. Research only, not investment advice; every order still needs your approval.</p>`;
 }
 </script>
 </body>

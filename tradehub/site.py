@@ -51,12 +51,21 @@ def _spark(ctx, sym, n=40):
         return None
 
 
+def _holidays():
+    try:
+        from .freshness import holidays
+        return sorted(str(d) for d in holidays())
+    except Exception:
+        return []
+
+
 def payload(ctx: dict) -> dict:
     reg = ctx.get("regime", {})
     fr = ctx.get("freshness")
     stale = [i["Source"] for i in getattr(fr, "items", []) if i["Status"] == "STALE"]
     tradeable = getattr(fr, "tradeable", True)
     best = ctx.get("best", {}) or {}
+    nifty = ctx.get("nifty_df")
 
     def picks(key, n=8):
         out = []
@@ -66,7 +75,6 @@ def payload(ctx: dict) -> dict:
             out.append(r)
         return out
 
-    nifty = ctx.get("nifty_df")
     series = []
     if nifty is not None and len(nifty):
         t = nifty.tail(120)
@@ -85,7 +93,7 @@ def payload(ctx: dict) -> dict:
     fng = cr.get("fng") or (None, None)
     data = {
         "date": ctx.get("date"), "generated": ctx.get("generated"), "tradeable": tradeable, "stale": stale,
-        "session": str(getattr(fr, "session", "")), "demo": bool((ctx.get("cfg") or {}).get("_demo")),
+        "session": (str(nifty.index[-1].date()) if nifty is not None and len(nifty) else str(getattr(fr, "session", ""))), "demo": bool((ctx.get("cfg") or {}).get("_demo")),
         "regime": {k: reg.get(k) for k in ("score", "label", "bias", "size_multiplier", "parts", "vix", "breadth",
                                             "flows", "nifty", "warnings")},
         "series": series,
@@ -105,6 +113,8 @@ def payload(ctx: dict) -> dict:
                    "mcap_t": cr.get("total_mcap_t"), "chg24": cr.get("mcap_chg24"),
                    "leaders": _rows(cr.get("leaders"), ["Coin", "Price $", "24h%", "7d%", "Score", "View"], 5),
                    "emerging": _rows(cr.get("emerging"), ["Coin", "Price $", "7d%", "Score", "View", "Red flags"], 3)},
+        "holidays": _holidays(),
+        "dashboard_url": ((ctx.get("cfg") or {}).get("report") or {}).get("dashboard_url") or "../latest.html",
         "news": [{k: n.get(k) for k in ("title", "link", "source", "sentiment", "tickers")} for n in (ctx.get("news") or [])[:12]],
     }
     return _clean(data)
