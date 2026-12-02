@@ -358,18 +358,6 @@ $('tabs').addEventListener('click', e => { const b = e.target.closest('button');
 showTab(cur);
 
 /* smart money */
-.sgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-bottom:28px}
-.gauge{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 0 4px}.gauge b{font:800 48px/1 Syne,sans-serif;color:var(--rani)}
-.fig.sm{min-height:200px}
-.acc{display:grid;grid-template-columns:minmax(130px,1fr) repeat(4,minmax(0,.7fr)) minmax(0,1.2fr);gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
-.acc .sym small{font-size:12.5px}.acc span{display:block;font-size:12.5px;color:var(--mute)}
-.agree{display:inline-block;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--mari);color:#3a2600;white-space:nowrap}
-.sbar{display:grid;grid-template-columns:9.5em minmax(0,1fr) minmax(0,1fr) 6em;align-items:center;gap:8px;padding:5px 0;font-size:14.5px}
-.sbar i{display:block;height:14px;border-radius:4px}.sbar .l{display:flex;justify-content:flex-end}
-.sbar .n{text-align:right;white-space:nowrap;font-weight:600}
-.cols2b{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:30px}
-@media(max-width:900px){.sgrid,.cols2b{grid-template-columns:minmax(0,1fr)}.acc{grid-template-columns:minmax(0,1fr) auto auto}.acc .hide{display:none}}
-/* smart money */
 {
   const SM = D.smart || {};
   if (SM.error || (!SM.fii_long_pct && !(SM.accum || []).length)) {
@@ -394,24 +382,24 @@ showTab(cur);
   const prevMap = Object.fromEntries((SM.prev || []).map(p => [p.who, p]));
   const pt = SM.participants_today || [];
   const k = v => (v == null ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v / 1000).toFixed(1) + 'k');
-  $('parts').innerHTML = pt.length ? `<table><thead><tr><th>Who</th><th class="n">Index futures net</th><th class="n">Long %</th><th class="n">1-day change</th><th class="n">Index options bias</th></tr></thead><tbody>${
+  $('parts').innerHTML = pt.length ? `<table><thead><tr><th>Who</th><th class="n">Index futures net</th><th class="n">Long %</th><th class="n">1-day change</th><th class="n">Index options</th></tr></thead><tbody>${
     ['FII', 'DII', 'Pro', 'Client'].map(w => pt.find(p => p.who === w)).filter(Boolean).map(p => { const pv = prevMap[p.who];
-      const ch = pv ? p.idxfut_net - pv.idxfut_net : null;
-      return `<tr><td>${p.who === 'Client' ? 'Retail' : p.who === 'Pro' ? 'Prop desks' : p.who}</td><td class="n ${p.idxfut_net >= 0 ? 'up' : 'dn'}">${k(p.idxfut_net)}</td><td class="n">${p.idxfut_long_pct}%</td><td class="n ${ch >= 0 ? 'up' : 'dn'}">${k(ch)}</td><td class="n ${p.idxopt_net >= 0 ? 'up' : 'dn'}">${p.idxopt_net >= 0 ? 'Bullish' : 'Bearish'}</td></tr>`; }).join('')
+      const chg = pv ? p.idxfut_net - pv.idxfut_net : null;
+      return `<tr><td>${p.who === 'Client' ? 'Retail' : p.who === 'Pro' ? 'Prop desks' : p.who}</td><td class="n ${p.idxfut_net >= 0 ? 'up' : 'dn'}">${k(p.idxfut_net)}</td><td class="n">${p.idxfut_long_pct}%</td><td class="n ${chg >= 0 ? 'up' : 'dn'}">${k(chg)}</td><td class="n ${p.idxopt_net >= 0 ? 'up' : 'dn'}">${p.idxopt_net >= 0 ? 'Bullish' : 'Bearish'}</td></tr>`; }).join('')
   }</tbody></table><p class="note">Contracts, from NSE's participant-wise open interest.</p>` : '<p class="empty">Positioning data unavailable.</p>';
   const ch = SM.cash_history || [];
   if (ch.length >= 2) {
     const mx = Math.max(...ch.flatMap(r => [Math.abs(r.fii), Math.abs(r.dii)]), 1);
     $('cash').innerHTML = ch.slice(-10).map(r => `<div class="sbar"><span>${esc(r.date)}</span><div class="l">${r.fii < 0 ? `<i style="width:${Math.abs(r.fii) / mx * 100}%;background:var(--dn)"></i>` : ''}</div><div>${r.fii >= 0 ? `<i style="width:${r.fii / mx * 100}%;background:var(--up)"></i>` : ''}</div><span class="n">FII ${num(r.fii, 0)}<br><small class="note">DII ${num(r.dii, 0)}</small></span></div>`).join('');
   } else {
-    $('cash').innerHTML = `<p class="note">${ch.length ? `Latest: FII ₹${num(ch[0].fii, 0)} cr, DII ₹${num(ch[0].dii, 0)} cr (${esc(ch[0].date)}).` : 'Today\u2019s figures arrive with the evening refresh.'} The daily trend builds up from here.</p>`;
+    $('cash').innerHTML = `<p class="note">${ch.length ? `Latest: FII ₹${num(ch[0].fii, 0)} cr, DII ₹${num(ch[0].dii, 0)} cr (${esc(ch[0].date)}).` : 'Today’s figures arrive with the evening refresh.'} The daily trend builds up from here.</p>`;
   }
   const accRow = (r, bull) => `<div class="acc"><div class="sym">${esc(r.Symbol)}<small>${esc(r.Sector || '')}</small></div>
     <div>${pct(r['1D%'])}<span>today</span></div><div><b>${r['Delivery ×avg']}×</b><span>normal delivery</span></div>
     <div class="hide"><b>${r['Delivery %']}%</b><span>delivered</span></div><div class="hide"><b>${bull ? r['Accum days (5)'] : r['Distrib days (5)']}/5</b><span>${bull ? 'buying' : 'selling'} days</span></div>
-    <div>${r['Both agree'] ? `<span class="agree">${bull ? 'Chart agrees' : 'Chart weak too'}</span>` : `<span>Chart: ${esc(r.Chart || '—')}</span>`}</div></div>`;
+    <div>${r['Both agree'] ? `<span class="agree">${bull ? 'Chart agrees' : 'Chart weak too'}</span>` : `<span>${r.Chart && r.Chart !== '—' ? 'Chart: ' + esc(r.Chart) : 'Outside TradeHub\u2019s chart universe'}</span>`}</div></div>`;
   $('acclist').innerHTML = (SM.accum || []).map(r => accRow(r, true)).join('') || '<p class="empty">No clear accumulation footprints today.</p>';
-  $('dislist').innerHTML = (SM.distrib || []).slice(0, 6).map(r => `<div class="ev"><time>${esc(r.Symbol)}</time><div>${pct(r['1D%'])} on ${r['Delivery ×avg']}× normal delivery<small>${esc(r.Sector || '')}${r['Both agree'] ? ', chart weak too' : ''}</small></div></div>`).join('') || '<p class="empty">No heavy distribution today.</p>';
+  $('dislist').innerHTML = (SM.distrib || []).slice(0, 6).map(r => `<div class="ev"><time>${esc(r.Symbol)}</time><div>${r['1D%'] < 0 && r['Delivery ×avg'] >= 1.6 ? `${pct(r['1D%'])} on ${r['Delivery ×avg']}× normal delivery` : `${r['Distrib days (5)']} heavy selling days out of 5`}<small>${esc(r.Sector || '')}${r['Both agree'] ? ', chart weak too' : ''}</small></div></div>`).join('') || '<p class="empty">No heavy distribution today.</p>';
   const sf = SM.sector_flow || [];
   const smx = Math.max(...sf.map(r => Math.abs(r['Flow 5d ₹cr'])), 1);
   $('secflow').innerHTML = sf.map(r => { const v = r['Flow 5d ₹cr']; return `<div class="sbar"><span>${esc(r.Sector)}</span><div class="l">${v < 0 ? `<i style="width:${Math.abs(v) / smx * 100}%;background:var(--dn)"></i>` : ''}</div><div>${v >= 0 ? `<i style="width:${v / smx * 100}%;background:var(--up)"></i>` : ''}</div><span class="n ${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : '−'}${num(Math.abs(v), 0)}</span></div>`; }).join('') || '<p class="empty">No sector flow data.</p>';

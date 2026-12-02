@@ -47,10 +47,17 @@ PROP_WORDS = ["QE SECURITIES", "ALPHAGREP", "MICROCURVES", "HRTI", "JAINAM", "NK
               "DERIVATIVES", "CAPITAL MARKETS", "WEALTH LLP", "INVESTMENT ADVISERS"]
 
 
+FII_STRONG = ["LOMBARD ODIER", "SWITZERL", "(LUX", "LUXEMBOURG", "SINGAPORE", "MAURITIUS", "CAYMAN", "IRELAND", " PTE", " LLC",
+              " INC", " PLC", " SICAV", "MASTER FUND", "GOLDMAN", "MORGAN STANLEY", "BNP PARIBAS", "SOCIETE GENERALE", "NOMURA",
+              "CITIGROUP", "JPMORGAN", "J P MORGAN", "MERRILL", "VANGUARD", "BLACKROCK", "NORGES", "ABU DHABI", "GOVERNMENT OF SINGAPORE"]
+
+
 def classify(name: str) -> str:
     n = f" {str(name).upper()} "
     if any(w.upper() in n for w in PROP_WORDS):
         return "Prop/HFT"
+    if any(w in n for w in FII_STRONG):
+        return "FII"
     if any(w in n for w in DII_WORDS):
         return "DII"
     if any(w in n for w in FII_WORDS):
@@ -158,6 +165,8 @@ def deals(ar: Archive) -> pd.DataFrame:
     allx["Qty"] = pd.to_numeric(allx["Qty"].astype(str).str.replace(",", ""), errors="coerce")
     allx["Price"] = pd.to_numeric(allx["Price"].astype(str).str.replace(",", ""), errors="coerce")
     allx["Value_cr"] = (allx["Qty"] * allx["Price"] / 1e7).round(2)
+    # the same trade can appear in both the bulk and block files: keep one
+    allx = allx.sort_values("Kind").drop_duplicates(subset=["Date", "Symbol", "Client", "Side", "Qty"], keep="last")
     allx["Signed_cr"] = np.where(allx["Side"].astype(str).str.upper().str.startswith("B"), 1, -1) * allx["Value_cr"]
     return allx.sort_values("_d", ascending=False)
 
