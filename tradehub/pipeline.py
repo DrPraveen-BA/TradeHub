@@ -17,7 +17,8 @@ EVENTS_FILE = Path("events.csv")
 def _flows_history(store: DataStore, raw) -> dict | None:
     """Keeps a local rolling FII/DII history (NSE only serves the latest day)."""
     today = regime.parse_fii_dii(raw)
-    path = store.dir / "fii_dii_history.csv"
+    path = Path("state/fii_dii_history.csv")       # kept in git so the 5-day sums survive fresh cloud clones
+    path.parent.mkdir(exist_ok=True)
     hist = pd.read_csv(path) if path.exists() else pd.DataFrame(columns=["date", "fii", "dii"])
     if today and today.get("date") and today["date"] not in set(hist["date"]):
         hist = pd.concat([hist, pd.DataFrame([{"date": today["date"], "fii": today.get("fii_today", 0),

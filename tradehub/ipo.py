@@ -513,6 +513,16 @@ def load_manual() -> dict[str, dict]:
 def run(cfg: dict, regime_bias: str = "both", offline: bool = False, max_details: int = 25) -> dict:
     st = IPOStore(cfg["data"].get("cache_dir", "data"), offline=offline)
     html = st.gmp_page()
+    source_note = None
+    if not html and not offline and Path("state/ipo_gmp.csv").exists():
+        # Fallback: the cloud refresh copies the live GMP table here (same columns as ipowatch's table).
+        try:
+            g = pd.read_csv("state/ipo_gmp.csv", dtype=str).fillna("")
+            html = g.to_html(index=False)
+            source_note = "GMP table from state/ipo_gmp.csv (ipowatch.in unreachable); company financials only from ipo_manual.csv."
+            print("  · " + source_note)
+        except Exception as e:
+            print(f"  ! bad state/ipo_gmp.csv: {e}")
     if not html:
         return {"live": pd.DataFrame(), "error": "GMP page unavailable (offline or blocked)."}
     live, past = parse_gmp_list(html)

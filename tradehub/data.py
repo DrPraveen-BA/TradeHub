@@ -150,7 +150,21 @@ class DataStore:
                               f"oc_{symbol}")
 
     def fii_dii(self):
-        return self._nse_json("https://www.nseindia.com/api/fiidiiTradeReact", "fii_dii")
+        raw = self._nse_json("https://www.nseindia.com/api/fiidiiTradeReact", "fii_dii")
+        if raw:
+            return raw
+        # Fallback when NSE is unreachable: state/flows_today.json, same shape as NSE's payload, e.g.
+        # [{"category":"FII/FPI","date":"02-Dec-2026","netValue":"-1234.5"},{"category":"DII","date":"02-Dec-2026","netValue":"987"}]
+        # The cloud refresh fills it from the provisional figures NSE publishes each evening.
+        f = Path("state/flows_today.json")
+        if f.exists() and not self.offline:
+            try:
+                rows = json.loads(f.read_text())
+                print("  · FII/DII from state/flows_today.json (NSE unreachable)")
+                return rows
+            except Exception as e:
+                print(f"  ! bad state/flows_today.json: {e}")
+        return None
 
     def fno_ban(self) -> list[str]:
         path = self.dir / "fno_ban.csv"

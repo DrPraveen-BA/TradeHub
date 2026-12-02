@@ -80,6 +80,6 @@ def get_universe(cfg):
 
 def yahoo(symbol: str) -> str:
     """NSE symbol -> Yahoo ticker."""
-    if symbol.startswith("^") or symbol.endswith(".NS") or "=" in symbol:
+    if symbol.startswith("^") or "." in symbol or "=" in symbol or symbol.endswith("-USD"):
         return symbol
     return f"{symbol}.NS"
