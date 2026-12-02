@@ -445,7 +445,7 @@ def render(ctx: dict, backtests: dict | None = None, out_path: str | None = None
     body = f"""
 <header><h1>TradeHub — Market Command Center</h1><span class="sub">Data as of {ctx['date']} · generated {ctx['generated']} ·
 capital ₹{cfg['account']['capital']:,} · risk/trade {cfg['account']['risk_per_trade_pct']}% · broker mode: <b>{cfg['broker']['mode'].upper()}</b></span></header>
-<nav>{''.join(f'<button data-t="{k}">{v}</button>' for k, v in [('overview','Overview'),('best','Best ideas'),('charts','Charts'),('sectors','Sectors'),('bullbear','Bullish / Bearish'),
+<nav>{''.join(f'<button data-t="{k}">{v}</button>' for k, v in [('overview','Overview'),('best','Best ideas'),('charts','Charts'),('sectors','Sectors'),('smart','Smart money'),('bullbear','Bullish / Bearish'),
 ('swing','Swing'),('intraday','Intraday'),('fno','F&O build-up'),('options','Options'),('ipos','IPOs'),('commodities','Commodities'),('forex','Forex'),('crypto','Crypto'),('longterm','Long-term'),('news','News'),
 ('backtest','Backtests'),('journal','Journal'),('playbook','Playbook')])}</nav>
 <main>
@@ -484,6 +484,7 @@ capital ₹{cfg['account']['capital']:,} · risk/trade {cfg['account']['risk_per
 <p class="note">Wait for the first 15 minutes. Long only above PDH/opening-range high with Nifty supportive; short only below PDL. Exit by 3:15 PM.</p>
 {table(it, 'intra')}</div>
 <div class="card"><h3>9:20 AM opening scan</h3><p class="note">Run <code>python run.py opening</code> at 9:20 for live Open=High / Open=Low lists (needs Kite or delayed Yahoo intraday).</p></div></section>
+<section id="smart">{__import__("tradehub.report_smart", fromlist=["render"]).render(ctx.get("smart") or {}, table)}</section>
 <section id="fno">{fo_html}</section>
 <section id="options">{opt_html}</section>
 <section id="ipos">{render_ipos(ctx.get("ipos"))}</section>

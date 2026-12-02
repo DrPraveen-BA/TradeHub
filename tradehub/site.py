@@ -114,6 +114,8 @@ def payload(ctx: dict) -> dict:
                    "leaders": _rows(cr.get("leaders"), ["Coin", "Price $", "24h%", "7d%", "Score", "View"], 5),
                    "emerging": _rows(cr.get("emerging"), ["Coin", "Price $", "7d%", "Score", "View", "Red flags"], 3)},
         "holidays": _holidays(),
+        "smart": {k: v for k, v in (ctx.get("smart") or {}).items() if k not in ("participants_prev",)}
+                 | {"prev": (ctx.get("smart") or {}).get("participants_prev", [])},
         "dashboard_url": ((ctx.get("cfg") or {}).get("report") or {}).get("dashboard_url") or "../latest.html",
         "news": [{k: n.get(k) for k in ("title", "link", "source", "sentiment", "tickers")} for n in (ctx.get("news") or [])[:12]],
     }

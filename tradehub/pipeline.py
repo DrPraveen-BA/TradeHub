@@ -174,6 +174,16 @@ def run(cfg: dict, offline: bool = False, with_fundamentals: bool = True) -> dic
                 mkts[name] = fn(cfg, store, fr, demo=demo, offline=offline)
             except Exception as e:
                 mkts[name] = {"error": f"{name} module error: {e}"}
+    print("[7c] Smart money (FII/DII positioning, deals, delivery footprints) ...")
+    smart = {}
+    if cfg.get("smart_money", {}).get("enabled", True):
+        try:
+            from . import smartmoney
+            from .freshness import holidays as _hol
+            smart = smartmoney.run(cfg, _hol(), trend, best, reg.get("flows"), offline=offline, demo=demo)
+        except Exception as e:
+            smart = {"error": f"smart-money module error: {e}"}
+            print(f"  ! {smart['error']}")
     tsent = news.ticker_sentiment(items)
     if len(trend):
         trend["News"] = trend["Symbol"].map(tsent)
@@ -197,7 +207,7 @@ def run(cfg: dict, offline: bool = False, with_fundamentals: bool = True) -> dic
             "cfg": cfg, "regime": reg, "nifty_df": nifty.tail(180), "sectors": sec, "trend": trend,
             "swing": swing, "intraday": intra, "fno": fo, "longterm": lt, "news": items[:60],
             "global": pd.DataFrame(glob), "indices": pd.DataFrame(idx_rows), "events": load_events(), "ipos": ipos,
-            "freshness": fr, "markets": mkts,
+            "freshness": fr, "markets": mkts, "smart": smart,
             "analyses": analyses, "best": best, "futures": fut, "portfolio": port, "portfolio_alerts": port_alerts,
             "charts": chart_payload(analyses, best, fut, port, bench_raw, nifty, cfg, mkts),
             "stocks": stocks}

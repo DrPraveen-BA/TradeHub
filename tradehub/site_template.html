@@ -74,6 +74,18 @@ a{color:var(--rani)}a:focus-visible,button:focus-visible{outline:3px solid var(-
 .empty{padding:28px;border:1.5px dashed var(--line);border-radius:14px;color:var(--mute)}
 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
 .opt{background:var(--panel);border-radius:14px;padding:16px}.opt p{margin:6px 0 0;color:var(--mute);font-size:14px}
+/* smart money */
+.sgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-bottom:28px}
+.gauge{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 0 4px}.gauge b{font:800 48px/1 Syne,sans-serif;color:var(--rani)}
+.fig.sm{min-height:200px}
+.acc{display:grid;grid-template-columns:minmax(130px,1fr) repeat(4,minmax(0,.7fr)) minmax(0,1.2fr);gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+.acc .sym small{font-size:12.5px}.acc span{display:block;font-size:12.5px;color:var(--mute)}
+.agree{display:inline-block;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--mari);color:#3a2600;white-space:nowrap}
+.sbar{display:grid;grid-template-columns:9.5em minmax(0,1fr) minmax(0,1fr) 6em;align-items:center;gap:8px;padding:5px 0;font-size:14.5px}
+.sbar i{display:block;height:14px;border-radius:4px}.sbar .l{display:flex;justify-content:flex-end}
+.sbar .n{text-align:right;white-space:nowrap;font-weight:600}
+.cols2b{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:30px}
+@media(max-width:900px){.sgrid,.cols2b{grid-template-columns:minmax(0,1fr)}.acc{grid-template-columns:minmax(0,1fr) auto auto}.acc .hide{display:none}}
 /* sectors */
 .heat{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .tile{border-radius:12px;padding:12px 14px;color:#fff;min-height:92px;display:flex;flex-direction:column;justify-content:space-between}
@@ -110,7 +122,7 @@ footer{background:var(--pea2);color:var(--onpea);font-size:14px}footer a{color:v
   <div class="top">
     <a class="brand" href="#top"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><g fill="none" stroke="#f2b134" stroke-width="2.2"><circle cx="15" cy="15" r="12"/><path d="M15 3c4 6 4 18 0 24M3 15c6-4 18-4 24 0"/></g><circle cx="15" cy="15" r="2.6" fill="#ff5c93"/></svg>TradeHub</a>
     <span class="pill" id="fresh"><i></i><span>Checking data…</span></span>
-    <nav aria-label="Sections"><a href="#plays">Plays</a><a href="#sectors">Sectors</a><a href="#ipos">IPOs</a><a href="#beyond">Commodities, forex, crypto</a><a href="#news">Headlines</a></nav>
+    <nav aria-label="Sections"><a href="#plays">Plays</a><a href="#smart">Smart money</a><a href="#sectors">Sectors</a><a href="#ipos">IPOs</a><a href="#beyond">Commodities, forex, crypto</a><a href="#news">Headlines</a></nav>
   </div>
   <div class="hgrid">
     <div>
@@ -143,6 +155,28 @@ footer{background:var(--pea2);color:var(--onpea);font-size:14px}footer a{color:v
     <p class="lede">Ranked by TradeHub's 12-strategy engine, sized to your risk. Entry, stop and targets are the plan; confidence is how much of the evidence agrees.</p>
     <div class="tabs" role="tablist" id="tabs"></div>
     <div id="playlist" role="tabpanel"></div>
+  </div>
+</section>
+
+<section class="band" id="smart" aria-labelledby="smh">
+  <div class="wrap">
+    <h2 id="smh">Where FIIs and DIIs are putting money</h2>
+    <p class="lede" id="smlede">How institutions are positioned, what they bought in big named trades, and where delivery buying shows they are accumulating.</p>
+    <div class="sgrid">
+      <div><h3>FII positioning in index futures</h3><div class="gauge" id="fiig"></div><div class="fig sm" id="fiifig"><svg id="fiisvg"></svg></div></div>
+      <div><h3>Who holds what today</h3><div class="scroll" id="parts"></div><h3 style="margin-top:22px">Cash market, recent sessions</h3><div id="cash"></div></div>
+    </div>
+    <h3>Institutions accumulating</h3>
+    <p class="note" id="accnote">Delivery buying well above normal on up days that closed near the high. "Chart agrees" means TradeHub's trend engine is also bullish, the combination most worth watching.</p>
+    <div id="acclist"></div>
+    <div class="cols2b">
+      <div><h3>Sector money flow, last 5 sessions</h3><p class="note">Delivery value on up days minus down days, ₹ crore.</p><div id="secflow"></div></div>
+      <div><h3>Being distributed</h3><p class="note">Heavy delivery on down days that closed near the low.</p><div id="dislist"></div></div>
+    </div>
+    <h3 style="margin-top:30px">Named big trades by FIIs, mutual funds and insurers</h3>
+    <p class="note">Bulk and block deals; high-frequency trading firms are filtered out. History builds up from 2 Dec 2026.</p>
+    <div class="scroll" id="deals"></div>
+    <p class="note" style="margin-top:16px">NSE doesn't publish stock-wise FII/DII buying every day, so these are the strongest daily public signals. Accumulation can run for weeks before a stock moves, or it may not move at all.</p>
   </div>
 </section>
 
@@ -322,6 +356,70 @@ const showTab = id => {
 };
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.t); });
 showTab(cur);
+
+/* smart money */
+.sgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-bottom:28px}
+.gauge{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 0 4px}.gauge b{font:800 48px/1 Syne,sans-serif;color:var(--rani)}
+.fig.sm{min-height:200px}
+.acc{display:grid;grid-template-columns:minmax(130px,1fr) repeat(4,minmax(0,.7fr)) minmax(0,1.2fr);gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+.acc .sym small{font-size:12.5px}.acc span{display:block;font-size:12.5px;color:var(--mute)}
+.agree{display:inline-block;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--mari);color:#3a2600;white-space:nowrap}
+.sbar{display:grid;grid-template-columns:9.5em minmax(0,1fr) minmax(0,1fr) 6em;align-items:center;gap:8px;padding:5px 0;font-size:14.5px}
+.sbar i{display:block;height:14px;border-radius:4px}.sbar .l{display:flex;justify-content:flex-end}
+.sbar .n{text-align:right;white-space:nowrap;font-weight:600}
+.cols2b{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:30px}
+@media(max-width:900px){.sgrid,.cols2b{grid-template-columns:minmax(0,1fr)}.acc{grid-template-columns:minmax(0,1fr) auto auto}.acc .hide{display:none}}
+/* smart money */
+{
+  const SM = D.smart || {};
+  if (SM.error || (!SM.fii_long_pct && !(SM.accum || []).length)) {
+    $('smart').querySelector('.wrap').insertAdjacentHTML('beforeend', `<p class="empty">${esc(SM.error || 'Smart-money data was not available in this run.')}</p>`);
+  }
+  if (SM.verdict) $('smlede').textContent = SM.verdict.charAt(0).toUpperCase() + SM.verdict.slice(1) + (SM.positioning_as_of ? ` Positions as of ${SM.positioning_as_of}.` : '');
+  const fl = SM.fii_long_pct || [];
+  if (fl.length) {
+    const now = fl[fl.length - 1].idxfut_long_pct, prev = fl.length > 1 ? fl[fl.length - 2].idxfut_long_pct : now;
+    $('fiig').innerHTML = `<b>${now.toFixed(0)}%</b><span>of FII index-futures positions are long<br><span class="${now >= prev ? 'up' : 'dn'}">${now >= prev ? '+' : '−'}${Math.abs(now - prev).toFixed(1)} pts since the previous session</span></span>`;
+    const sv = $('fiisvg');
+    const drawF = () => { const W = sv.clientWidth, H = sv.clientHeight; if (!W) return;
+      const pl = 34, pr = 10, pt = 10, pb = 22, n = fl.length;
+      const x = i => pl + i / Math.max(n - 1, 1) * (W - pl - pr), y = v => pt + (1 - v / 100) * (H - pt - pb);
+      const path = fl.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.idxfut_long_pct).toFixed(1)}`).join('');
+      const grid = [25, 50, 75].map(v => `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" ${v === 50 ? '' : 'stroke-dasharray="3 4"'}/><text x="${pl - 6}" y="${y(v) + 4}" font-size="12" text-anchor="end" fill="var(--mute)">${v}%</text>`).join('');
+      const lab = W < 520 ? '' : [0, n - 1].map(i => `<text x="${x(i)}" y="${H - 5}" font-size="12" fill="var(--mute)" text-anchor="${i ? 'end' : 'start'}">${esc(String(fl[i].date).slice(5))}</text>`).join('');
+      sv.innerHTML = `${grid}<rect x="${pl}" y="${y(25)}" width="${W - pl - pr}" height="${y(0) - y(25)}" fill="var(--dn)" opacity=".07"/>
+        <path d="${path}" fill="none" stroke="var(--rani)" stroke-width="2.4"/><circle cx="${x(n - 1)}" cy="${y(now)}" r="4.5" fill="var(--rani)"/>${lab}`; };
+    const fro = new ResizeObserver(drawF); fro.observe(sv);
+  }
+  const prevMap = Object.fromEntries((SM.prev || []).map(p => [p.who, p]));
+  const pt = SM.participants_today || [];
+  const k = v => (v == null ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v / 1000).toFixed(1) + 'k');
+  $('parts').innerHTML = pt.length ? `<table><thead><tr><th>Who</th><th class="n">Index futures net</th><th class="n">Long %</th><th class="n">1-day change</th><th class="n">Index options bias</th></tr></thead><tbody>${
+    ['FII', 'DII', 'Pro', 'Client'].map(w => pt.find(p => p.who === w)).filter(Boolean).map(p => { const pv = prevMap[p.who];
+      const ch = pv ? p.idxfut_net - pv.idxfut_net : null;
+      return `<tr><td>${p.who === 'Client' ? 'Retail' : p.who === 'Pro' ? 'Prop desks' : p.who}</td><td class="n ${p.idxfut_net >= 0 ? 'up' : 'dn'}">${k(p.idxfut_net)}</td><td class="n">${p.idxfut_long_pct}%</td><td class="n ${ch >= 0 ? 'up' : 'dn'}">${k(ch)}</td><td class="n ${p.idxopt_net >= 0 ? 'up' : 'dn'}">${p.idxopt_net >= 0 ? 'Bullish' : 'Bearish'}</td></tr>`; }).join('')
+  }</tbody></table><p class="note">Contracts, from NSE's participant-wise open interest.</p>` : '<p class="empty">Positioning data unavailable.</p>';
+  const ch = SM.cash_history || [];
+  if (ch.length >= 2) {
+    const mx = Math.max(...ch.flatMap(r => [Math.abs(r.fii), Math.abs(r.dii)]), 1);
+    $('cash').innerHTML = ch.slice(-10).map(r => `<div class="sbar"><span>${esc(r.date)}</span><div class="l">${r.fii < 0 ? `<i style="width:${Math.abs(r.fii) / mx * 100}%;background:var(--dn)"></i>` : ''}</div><div>${r.fii >= 0 ? `<i style="width:${r.fii / mx * 100}%;background:var(--up)"></i>` : ''}</div><span class="n">FII ${num(r.fii, 0)}<br><small class="note">DII ${num(r.dii, 0)}</small></span></div>`).join('');
+  } else {
+    $('cash').innerHTML = `<p class="note">${ch.length ? `Latest: FII ₹${num(ch[0].fii, 0)} cr, DII ₹${num(ch[0].dii, 0)} cr (${esc(ch[0].date)}).` : 'Today\u2019s figures arrive with the evening refresh.'} The daily trend builds up from here.</p>`;
+  }
+  const accRow = (r, bull) => `<div class="acc"><div class="sym">${esc(r.Symbol)}<small>${esc(r.Sector || '')}</small></div>
+    <div>${pct(r['1D%'])}<span>today</span></div><div><b>${r['Delivery ×avg']}×</b><span>normal delivery</span></div>
+    <div class="hide"><b>${r['Delivery %']}%</b><span>delivered</span></div><div class="hide"><b>${bull ? r['Accum days (5)'] : r['Distrib days (5)']}/5</b><span>${bull ? 'buying' : 'selling'} days</span></div>
+    <div>${r['Both agree'] ? `<span class="agree">${bull ? 'Chart agrees' : 'Chart weak too'}</span>` : `<span>Chart: ${esc(r.Chart || '—')}</span>`}</div></div>`;
+  $('acclist').innerHTML = (SM.accum || []).map(r => accRow(r, true)).join('') || '<p class="empty">No clear accumulation footprints today.</p>';
+  $('dislist').innerHTML = (SM.distrib || []).slice(0, 6).map(r => `<div class="ev"><time>${esc(r.Symbol)}</time><div>${pct(r['1D%'])} on ${r['Delivery ×avg']}× normal delivery<small>${esc(r.Sector || '')}${r['Both agree'] ? ', chart weak too' : ''}</small></div></div>`).join('') || '<p class="empty">No heavy distribution today.</p>';
+  const sf = SM.sector_flow || [];
+  const smx = Math.max(...sf.map(r => Math.abs(r['Flow 5d ₹cr'])), 1);
+  $('secflow').innerHTML = sf.map(r => { const v = r['Flow 5d ₹cr']; return `<div class="sbar"><span>${esc(r.Sector)}</span><div class="l">${v < 0 ? `<i style="width:${Math.abs(v) / smx * 100}%;background:var(--dn)"></i>` : ''}</div><div>${v >= 0 ? `<i style="width:${v / smx * 100}%;background:var(--up)"></i>` : ''}</div><span class="n ${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : '−'}${num(Math.abs(v), 0)}</span></div>`; }).join('') || '<p class="empty">No sector flow data.</p>';
+  const dl = (SM.deals || {}).rows || [];
+  $('deals').innerHTML = dl.length ? `<table><thead><tr><th>Date</th><th>Stock</th><th>Buyer or seller</th><th>Type</th><th class="n">Side</th><th class="n">Value ₹ cr</th><th class="n">Price</th></tr></thead><tbody>${
+    dl.slice(0, 15).map(r => `<tr><td class="nw">${esc(r.Date)}</td><td><b>${esc(r.Symbol)}</b></td><td>${esc(r.Client)} <span class="note">(${r.Who === 'FII' ? 'foreign' : 'domestic institution'})</span></td><td>${esc(r.Type)}</td><td class="n ${r.Side === 'Buy' ? 'up' : 'dn'}">${r.Side}</td><td class="n">${num(r['Value ₹cr'], 1)}</td><td class="n">${num(r.Price)}</td></tr>`).join('')
+  }</tbody></table>` : '<p class="empty">No FII or institutional bulk/block deals in the latest session.</p>';
+}
 
 /* sectors */
 const heatCol = v => { const t = Math.max(-1, Math.min(1, (v || 0) / 2.5)); return t >= 0 ? `color-mix(in oklab, #11804f ${30 + t * 70}%, #3d5c61)` : `color-mix(in oklab, #c13e2b ${30 - t * 70}%, #3d5c61)`; };
