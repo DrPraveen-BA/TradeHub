@@ -220,13 +220,17 @@ $('date').textContent = D.date + (D.demo ? ' (demo data)' : '');
 /* verdict */
 const heads = {'STRONG BULL': 'Buyers own the tape today.', 'BULLISH': 'The wind is behind buyers.', 'NEUTRAL': 'Choppy water. Trade small.',
   'BEARISH': 'Sellers have the upper hand.', 'STRONG BEAR': 'Protect your capital first.'};
-$('headline').textContent = heads[R.label] || 'Today’s market';
+const dchg = N['chg%'] ?? 0, bull = /BULL/.test(R.label || ''), bear = /BEAR/.test(R.label || '');
+$('headline').textContent = bull && dchg <= -0.7 ? 'Uptrend intact, but sellers hit back today.'
+  : bear && dchg >= 0.7 ? 'Downtrend intact, but buyers bounced today.'
+  : heads[R.label] || 'Today\u2019s market';
 const sc = R.score ?? 0;
 $('verdict').textContent = `Regime score ${sc > 0 ? '+' : ''}${Math.round(sc)} on a −100 to +100 scale, so size new positions at ${R.size_multiplier ?? 1}× your normal risk and favour ${R.bias === 'short' ? 'shorts' : R.bias === 'long' ? 'longs' : 'neither side'}.`;
 $('stats').innerHTML = [
   [num(N.close, 0), 'Nifty 50', pct(N['chg%'])],
   [num(V.level, 1), 'India VIX', V['chg5d%'] == null ? '' : `<em class="${V['chg5d%'] <= 0 ? 'up' : 'dn'}">${V['chg5d%'] > 0 ? '+' : '−'}${Math.abs(V['chg5d%']).toFixed(1)}% in 5 days</em>`],
-  [`₹${num(F.fii_today, 0)} cr`, 'FII net today', F.fii_5d == null ? '' : `<em>₹${num(F.fii_5d, 0)} cr over 5 days</em>`],
+  F.fii_today == null ? ['Awaited', 'FII net today', '<em>NSE posts it after 7 PM</em>']
+    : [`₹${num(F.fii_today, 0)} cr`, 'FII net today', F.fii_5d == null ? '' : `<em>₹${num(F.fii_5d, 0)} cr over 5 days</em>`],
   [`${B.advances ?? '—'} : ${B.declines ?? '—'}`, 'Stocks up : down', `<em>${B.new_52w_highs ?? 0} new 52-week highs</em>`]
 ].map(([v, l, e]) => `<div><span>${l}</span><b>${v}</b>${e}</div>`).join('');
 if ((R.warnings || []).length || !D.tradeable || D.demo) {
