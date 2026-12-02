@@ -537,6 +537,9 @@ def run(cfg: dict, regime_bias: str = "both", offline: bool = False, max_details
     rows, details = [], {}
     for i, r in keep.reset_index(drop=True).iterrows():
         d = r.to_dict()
+        if d.get("url") and str(d["url"]).startswith("/"):          # ipowatch now uses relative links
+            from urllib.parse import urljoin
+            d["url"] = urljoin(GMP_URL, d["url"])
         if i < max_details and d.get("url") and str(d["url"]).startswith("http"):
             page = st.detail_page(d["url"])
             if page:
