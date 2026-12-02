@@ -114,6 +114,10 @@ def run(cfg: dict, offline: bool = False, with_fundamentals: bool = True) -> dic
                 ocd = pd.to_datetime(ts, dayfirst=True).date() if ts else None
                 if not fr.check(f"{idx} option chain", ocd, need, critical=False):
                     ch = None
+            if not ch and fo.get("bhav") is not None:      # NSE live chain unreachable → end-of-day chain from bhavcopy
+                ch = fno.chain_from_bhav(fo["bhav"], idx)
+                if ch:
+                    print(f"  · {idx} chain from {ch['source']}")
             if ch:
                 fo["chains"][idx] = ch
                 fo["strategies"][idx] = fno.suggest_strategies(reg, ch, reg["vix"]["level"], idx)

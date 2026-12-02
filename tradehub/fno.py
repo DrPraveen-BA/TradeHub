@@ -115,6 +115,58 @@ def chain_metrics(ch: pd.DataFrame, spot: float, expiry: str) -> dict:
             "chain": ch}
 
 
+def _implied_vol(price, spot, strike, dte, kind):
+    if not price or price <= 0:
+        return 0.0
+    lo, hi = 1.0, 200.0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        if bs(spot, strike, dte, mid, kind=kind)["price"] > price:
+            hi = mid
+        else:
+            lo = mid
+    return round((lo + hi) / 2, 1)
+
+
+def chain_from_bhav(bhav: pd.DataFrame, index: str) -> dict | None:
+    """End-of-day option chain from the F&O bhavcopy (used when NSE's live option-chain API is unreachable).
+    Uses the nearest expiry that is still live after the bhavcopy date."""
+    try:
+        x = bhav[(bhav["TckrSymb"] == index) & (bhav["FinInstrmTp"] == "IDO")].copy()
+        if x.empty:
+            return None
+        day = str(x["TradDt"].iloc[0])[:10]
+        exps = sorted(e for e in x["XpryDt"].astype(str).unique() if e > day)
+        if not exps:
+            return None
+        e = exps[0]
+        x = x[x["XpryDt"].astype(str) == e]
+        spot = float(x["UndrlygPric"].iloc[0])
+        piv = {}
+        for _, r in x.iterrows():
+            k = float(r["StrkPric"])
+            d = piv.setdefault(k, {"Strike": k, "CE_OI": 0, "CE_chgOI": 0, "CE_IV": 0.0, "CE_LTP": 0.0,
+                                   "PE_OI": 0, "PE_chgOI": 0, "PE_IV": 0.0, "PE_LTP": 0.0})
+            t = r["OptnTp"]
+            d[f"{t}_OI"] = int(r["OpnIntrst"] or 0)
+            d[f"{t}_chgOI"] = int(r["ChngInOpnIntrst"] or 0)
+            d[f"{t}_LTP"] = float(r["ClsPric"] or 0)
+        ch = pd.DataFrame(piv.values()).sort_values("Strike")
+        ch = ch[(ch["Strike"] > spot * 0.85) & (ch["Strike"] < spot * 1.15)]
+        exp_str = datetime.strptime(e, "%Y-%m-%d").strftime("%d-%b-%Y")
+        dte = max((datetime.strptime(e, "%Y-%m-%d") - datetime.strptime(day, "%Y-%m-%d")).days, 1)
+        i = (ch["Strike"] - spot).abs().idxmin()
+        k = ch.at[i, "Strike"]
+        ch.at[i, "CE_IV"] = _implied_vol(ch.at[i, "CE_LTP"], spot, k, dte, "CE")
+        ch.at[i, "PE_IV"] = _implied_vol(ch.at[i, "PE_LTP"], spot, k, dte, "PE")
+        m = chain_metrics(ch.reset_index(drop=True), spot, exp_str)
+        m["source"] = f"end-of-day bhavcopy {day}"
+        return m
+    except Exception as ex:
+        print(f"  ! bhavcopy chain for {index} failed: {ex}")
+        return None
+
+
 # ------------------------------------------------------------ Black-Scholes
 def _N(x):
     return 0.5 * (1 + math.erf(x / math.sqrt(2)))
