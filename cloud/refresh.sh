@@ -11,3 +11,11 @@ python cloud/check_access.py
 python run.py "$MODE" --no-open
 echo "HOME=reports/site/index.html"
 echo "DASHBOARD=reports/latest.html"
+
+# Save rolling state (FII/DII history, bulk/block deal record) back to GitHub so the next fresh clone keeps it.
+if [ -n "$(git status --porcelain state/)" ]; then
+  git add state/
+  git -c user.name="TradeHub bot" -c user.email="noreply@users.noreply.github.com" commit -q -m "state: refresh $(date +'%d %b %Y %H:%M')" || true
+  git -c push.negotiate=true push -q origin HEAD:main 2>&1 | grep -iv "negotiat\|moved\|location\|^remote: *$" || true
+  echo "STATE=saved"
+fi
