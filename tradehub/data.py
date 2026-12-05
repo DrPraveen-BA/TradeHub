@@ -84,15 +84,39 @@ class DataStore:
         return {s: cached[s] for s in symbols if s in cached}
 
     def _yf_download(self, symbols, days):
+        """Batch download, then retry (smaller, slower batches) any symbol that came back missing or a session behind.
+        Yahoo rate-limits shared cloud IPs, which otherwise leaves some stocks a day stale."""
+        import time
+        out = self._yf_batch(symbols, days, 50, True)
+        for attempt in range(2):
+            lasts = pd.Series({s: d.index[-1] for s, d in out.items() if len(d)})
+            if lasts.empty:
+                break
+            newest = lasts.max()
+            redo = [s for s in symbols if s not in out or out[s].index[-1] < newest]
+            if not redo:
+                break
+            print(f"  · retrying {len(redo)} symbols missing the {newest:%d %b} session (attempt {attempt + 1})")
+            time.sleep(4 + 6 * attempt)
+            got = self._yf_batch(redo, days, 10, False)
+            for s, d in got.items():
+                if s not in out or d.index[-1] >= out[s].index[-1]:
+                    out[s] = d
+        return out
+
+    def _yf_batch(self, symbols, days, size, threads):
+        import time
         import yfinance as yf
         out = {}
         tickers = {s: yahoo(s) for s in symbols}
-        chunks = [symbols[i:i + 50] for i in range(0, len(symbols), 50)]
+        chunks = [symbols[i:i + size] for i in range(0, len(symbols), size)]
         for chunk in chunks:
+            if not threads:
+                time.sleep(1.5)
             yt = [tickers[s] for s in chunk]
             try:
                 df = yf.download(yt, period=f"{days}d", interval="1d", group_by="ticker",
-                                 auto_adjust=True, progress=False, threads=True)
+                                 auto_adjust=True, progress=False, threads=threads)
             except Exception as e:  # network hiccup: keep going
                 print(f"  ! download failed for chunk: {e}")
                 continue
