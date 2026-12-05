@@ -79,9 +79,52 @@ class DataStore:
             fresh = KiteBroker(self.cfg).history(symbols, days)
         else:
             fresh = self._yf_download(symbols, days)
+        fresh = self._patch_from_nse(fresh, symbols)
         cached.update(fresh)
         pd.to_pickle(cached, path)
         return {s: cached[s] for s in symbols if s in cached}
+
+    def _patch_from_nse(self, data: dict, symbols: list) -> dict:
+        """Yahoo sometimes lacks the latest session for some NSE stocks. Fill missing daily bars from NSE's own
+        end-of-day file (sec_bhavdata_full), the same archive the smart-money module uses."""
+        nse = [s for s in symbols if s in data and len(data[s]) and yahoo(s).endswith(".NS")]
+        if not nse:
+            return data
+        newest = max(data[s].index[-1] for s in nse)
+        behind = [s for s in nse if data[s].index[-1] < newest]
+        if not behind:
+            return data
+        try:
+            from .smartmoney import ARCH, Archive
+            import io
+            ar = Archive(self.cfg["data"].get("cache_dir", "data"), offline=self.offline)
+            dates = sorted({d for s in behind for d in pd.bdate_range(data[s].index[-1] + pd.Timedelta(days=1), newest)})
+            patched = 0
+            for d in dates:
+                t = ar.get(f"{ARCH}/products/content/sec_bhavdata_full_{d:%d%m%Y}.csv", f"deliv_{d:%Y%m%d}.csv")
+                if not t:
+                    continue
+                b = pd.read_csv(io.StringIO(t))
+                b.columns = [c.strip() for c in b.columns]
+                b = b[b["SERIES"].astype(str).str.strip().isin(["EQ", "BE"])]
+                b["SYMBOL"] = b["SYMBOL"].astype(str).str.strip()
+                b = b.set_index("SYMBOL")
+                for s in behind:
+                    if s in b.index and data[s].index[-1] < d:
+                        r = b.loc[s]
+                        if isinstance(r, pd.DataFrame):
+                            r = r.iloc[0]
+                        g = lambda c: float(str(r[c]).strip().replace(",", ""))
+                        row = pd.DataFrame([{"Open": g("OPEN_PRICE"), "High": g("HIGH_PRICE"), "Low": g("LOW_PRICE"),
+                                             "Close": g("CLOSE_PRICE"), "Volume": g("TTL_TRD_QNTY")}],
+                                           index=pd.DatetimeIndex([d], name=data[s].index.name))
+                        data[s] = pd.concat([data[s], row])
+                        patched += 1
+            if patched:
+                print(f"  · filled {patched} missing daily bars from NSE's end-of-day file")
+        except Exception as e:
+            print(f"  ! NSE end-of-day patch failed: {e}")
+        return data
 
     def _yf_download(self, symbols, days):
         """Batch download, then retry (smaller, slower batches) any symbol that came back missing or a session behind.
