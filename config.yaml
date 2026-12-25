@@ -73,6 +73,23 @@ approval:                    # one-tap trading (python run.py autotrade) — eve
   #             futures   = protected MARKET entry → stop/target shifted by futures basis
   #             index spread = buy leg LIMIT → sell leg LIMIT on fill (max loss = debit)
 
+gates:                       # 7-gate pre-trade checklist (tradehub/gates.py). Any failed gate = no order.
+  entry_from: "09:30"        # gate 1: earliest entry (latest is live.last_entry)
+  circuit_buffer_pct: 1.0    # gate 2: price and stop must stay this far inside the circuit band
+  max_spread_pct: 0.10       # gate 3: bid-ask spread, cash and futures
+  max_option_spread_pct: 2.0 # gate 3: bid-ask spread, each option leg
+  min_depth_cover: 1.0       # gate 3: visible depth on your side / your quantity
+  max_volume_share_pct: 1.0  # gate 3: your quantity as % of today's volume so far
+  max_trades_day: 3          # gate 4
+  min_setup_history: 20      # gate 5: resolved signals before a setup counts as proven
+  min_setup_avg_r: 0.0       # gate 5: a proven setup must average more than this
+  unproven_size_factor: 0.5  # gate 5: live size until it is proven
+  min_net_rr: 1.0            # gate 6: reward:risk to T1 from the live price, after charges
+  max_quote_age_sec: 10      # gate 7
+  max_signal_age_min: 12     # gate 7: ~15-min delayed Yahoo signals fail this in live mode
+  paper_quote_age_min: 30    # gate 7, paper mode on delayed data
+  paper_signal_age_min: 45
+
 alerts:
   # Mobile push: install the free "ntfy" app, subscribe to a hard-to-guess topic, paste it here.
   ntfy_topic: ""             # e.g. tradehub-praveen-7x9k2

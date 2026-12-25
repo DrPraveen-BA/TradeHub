@@ -134,8 +134,7 @@ TradeHub never trades on its own. When the live scanner finds a strong intraday 
 Telegram shows the full plan with **✅ Approve · ½ size · Futures ×N · ❌ Skip**. Only your tap sends an order.
 
 **What happens after you tap Approve**
-1. Fresh checks: price hasn't run past the max-chase price or through the stop, daily loss limit / open positions /
-   portfolio heat (RiskGuard) are within limits, and you have enough margin. If any check fails, no order goes out and you get the reason.
+1. The **7-gate checklist** (below) runs on quotes fetched at that moment. If any gate fails or can't run, no order goes out and you get the reason.
 2. Entry: cash = LIMIT at the max-chase price (MIS); futures = protected MARKET (market_protection −1) on the
    current-month contract (rolls within 3 days of expiry); index spread = buy leg LIMIT first, sell leg when it fills.
 3. On fill: SL-M stop + LIMIT target (one cancels the other); futures levels shift by the basis; swing trades get a GTT OCO.
@@ -144,10 +143,27 @@ Telegram shows the full plan with **✅ Approve · ½ size · Futures ×N · ❌
 
 Telegram commands: `/status` `/pnl` `/pause` `/resume` `/killswitch` (asks to confirm).
 
+### The 7 gates (`tradehub/gates.py`, limits in `config.yaml → gates`)
+
+| # | Gate | Rejects when |
+|---|---|---|
+| 1 | Session | market closed, outside 9:30–14:45, ticket expired, stop or target on the wrong side |
+| 2 | Exit | stock in F&O ban, price or stop within 1% of a circuit limit |
+| 3 | Liquidity | spread > 0.10%, book too thin for your quantity, or you are > 1% of today's volume |
+| 4 | Exposure | 3 trades done today, too many positions, already in that stock, heat or margin exceeded |
+| 5 | History | daily loss limit hit, stock already stopped you out today, setup has negative average R. Setups with < 20 resolved signals trade half size live |
+| 6 | Chase | price past max entry or through the stop, or < 1R left to target after charges |
+| 7 | Freshness | quote > 10 s old, signal bar > 12 min old, daily levels from an older session |
+
+They run when a signal fires (blocked signals never reach your phone) and again after your tap.
+Paper mode without Kite marks the checks it cannot do as "not checked".
+`python run.py gates audit` (run it at least twice a week, after 15:35) shows what each gate saved or cost.
+`python run.py gates log` lists recent decisions. Tests: `python tests/test_gates.py`.
+
 ### One-time setup (about 1 hour; these steps need you)
 1. **Kite developer app**: go to developers.kite.trade → sign up → create an app.
-   - **Personal** (free) can place orders but has no market data. TradeHub then skips the pre-order price check;
-     orders are still LIMIT, so they're safe.
+   - **Personal** (free) can place orders but has no market data, so the gates can't run and
+     live orders are blocked. Fine for paper mode.
    - **Connect** (₹500/month) adds live prices, enabling the pre-order price check and real-time scanning.
    - Set the Redirect URL to `http://127.0.0.1:5000/kite/callback`.
    - Copy the API key and secret into `broker.kite_api_key` / `kite_api_secret` in `config.yaml`.
@@ -226,6 +242,7 @@ tradehub/
   ipo.py             IPO GMP, fundamentals, scoring, verdicts, GMP reality check
   markets.py         commodities, forex and crypto research
   freshness.py       trading calendar + data-freshness checks
+  gates.py           7-gate pre-trade checklist + reject audit
   live.py            all-day live scanner and alert builder
   backtest.py        event-driven backtester
   journal.py         trade journal + analytics

@@ -13,6 +13,7 @@
   python run.py kite-setup       one-time check: API keys, static IP, login, funds (places NO order)
   python run.py kite-login       daily Zerodha login (opens browser, captures the token automatically)
   python run.py autotrade        live scanner + one-tap Approve/Skip on Telegram → order on Kite
+  python run.py gates audit      what each pre-trade gate saved or cost you (gates log = recent decisions)
   python run.py killswitch       cancel all orders & square off intraday positions (live mode)
   python run.py demo             offline demo on synthetic data (no internet needed)
 """
@@ -167,9 +168,9 @@ def cmd_opening(cfg, args):
 
 def cmd_paper(cfg, args):
     from tradehub import pipeline
-    from tradehub.broker import get_broker
+    from tradehub.broker import PaperBroker
     ctx = pipeline.run(cfg, offline=args.offline, with_fundamentals=False)
-    b = get_broker(cfg)
+    b = PaperBroker(cfg)          # never the Kite broker: "paper" must not send real orders, whatever broker.mode says
     for _, s in ctx["swing"].head(args.top).iterrows():
         rec = b.place(s["Symbol"], s["Side"], s["Entry"], s["Stop"], s["Target"],
                       ctx["regime"]["size_multiplier"], intraday=False)
@@ -261,7 +262,7 @@ def cmd_kite_setup(cfg, args):
         print(f"✔ Logged in: {info['name']} ({info['user']}) · exchanges {', '.join(info['exchanges'] or [])}")
         print(f"✔ Equity funds available ₹{(info['equity_available'] or 0):,.0f}")
         print("✔ Market data (LTP) " + ("available — live price check before every order" if ex.ltp("NSE:NIFTY 50")
-                                      else "NOT available on your plan → orders use LIMIT at max-chase price (safe), no pre-check"))
+                                      else "NOT available on your plan → the pre-trade gates will block every live order (paper mode still works)"))
     except Exception as e:
         print(f"✘ Kite session: {e}\n  → run `python run.py kite-login`")
         ok = False
@@ -278,6 +279,16 @@ def cmd_autotrade(cfg, args):
                 "Tickets arrive here with Approve / ½ size / Skip. /help for commands.")
     bot.start_background()
     live.run(cfg, interval=args.interval, bot=bot)
+
+
+def cmd_gates(cfg, args):
+    from tradehub import gates
+    if args.action == "log":
+        for d in list(gates._decisions().values())[-20:]:
+            print(f"{d['ts'][:16]} {d['symbol']:12} {d['side']:5} {gates.describe(d).splitlines()[0]}")
+        return
+    print(f"Resolved {gates.resolve(cfg)} new outcome(s)\n")
+    print(gates.audit(days=min(args.days, 365) if args.days != 1500 else 7))
 
 
 def cmd_killswitch(cfg, args):
@@ -300,7 +311,7 @@ def cmd_demo(cfg, args):
 def main():
     p = argparse.ArgumentParser(description="TradeHub")
     p.add_argument("command", choices=["daily", "premarket", "opening", "ipo", "watch", "alert-test", "backtest", "paper", "journal",
-                                       "kite-login", "kite-setup", "autotrade", "killswitch", "demo"])
+                                       "kite-login", "kite-setup", "autotrade", "gates", "killswitch", "demo"])
     p.add_argument("action", nargs="?", default="stats")
     p.add_argument("--offline", action="store_true", help="use cached data only")
     p.add_argument("--no-open", action="store_true")
@@ -322,7 +333,7 @@ def main():
     {"daily": cmd_daily, "premarket": lambda c, a: cmd_daily(c, a, fundamentals=False), "opening": cmd_opening, "ipo": cmd_ipo, "watch": cmd_watch, "alert-test": cmd_alert_test,
      "backtest": cmd_backtest, "paper": cmd_paper, "journal": cmd_journal, "kite-login": cmd_kite_login,
      "kite-setup": cmd_kite_setup, "autotrade": cmd_autotrade,
-     "killswitch": cmd_killswitch, "demo": cmd_demo}[args.command](cfg, args)
+     "gates": cmd_gates, "killswitch": cmd_killswitch, "demo": cmd_demo}[args.command](cfg, args)
 
 
 if __name__ == "__main__":

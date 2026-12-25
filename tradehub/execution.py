@@ -13,8 +13,8 @@ Order plan for an approved trade
                               managed by the bot) → auto square-off at 15:12 if still open
   swing / positional       : LIMIT entry → on fill: GTT OCO (stop + target) that Kite holds for you
   index option spread      : BUY leg (LIMIT) → on fill: SELL leg (LIMIT); max loss = net debit
-Before sending anything: fresh price check (skip if price ran past max-chase or through the stop),
-RiskGuard (daily loss limit, open positions, portfolio heat) and an available-margin check.
+Before sending anything: the 7-gate checklist in gates.py, on quotes fetched at that moment. Any gate that
+fails, or cannot run, means no order. Live orders therefore need the paid Connect plan (market data).
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from .risk import RiskGuard
+from .gates import Checklist, KiteSource, describe
 
 TRADES = Path("data/live_trades.json")
 
@@ -38,10 +38,10 @@ class KiteExec:
         if not tok.exists():
             raise RuntimeError("Not logged in to Kite today — run `python run.py kite-login`.")
         self.kite.set_access_token(tok.read_text().strip())
-        self.guard = RiskGuard(cfg)
         self.gap = 1.0 / max(b.get("max_orders_per_sec", 5), 1)
         self._last = 0.0
         self.trades = self._load()
+        self.gates = Checklist(cfg, KiteSource(self))
 
     # ------------------------------------------------------------ plumbing
     def _wait(self):
@@ -134,31 +134,25 @@ class KiteExec:
         t = dict(t)
         if t["kind"] == "futures":                       # real contract + exchange lot size from Kite
             t["tradingsymbol"], t["lot"] = self.resolve_future(t["underlying"])
-            qty = max(1, int(t["lots"] * size_factor)) * t["lot"]
+            qty = int(t["lots"] * size_factor) * t["lot"]       # ½ of one lot is 0 → rejected, never rounded up
         elif t["kind"] == "spread":
             t["buy_symbol"], t["lot"] = self.resolve_option(t["underlying"], t["expiry"], t["k_buy"], t["opt"])
             t["sell_symbol"], _ = self.resolve_option(t["underlying"], t["expiry"], t["k_sell"], t["opt"])
-            qty = max(1, int(t["lots"] * size_factor)) * t["lot"]
+            qty = int(t["lots"] * size_factor) * t["lot"]
         else:
-            qty = max(1, int(t["qty"] * size_factor))
-        # 1) fresh price sanity check
+            qty = int(t["qty"] * size_factor)
         sym = t["tradingsymbol"]
-        px = self.ltp(f"NSE:{t['underlying']}") if t["kind"] != "spread" else None   # signal levels are on the cash price
-        if px is not None:
-            if (buy and px > t["max_entry"]) or (not buy and px < t["max_entry"]):
-                return {"ok": False, "msg": f"Skipped: price {px} already beyond max entry {t['max_entry']} (don't chase)."}
-            if (buy and px <= t["stop"]) or (not buy and px >= t["stop"]):
-                return {"ok": False, "msg": f"Skipped: price {px} is through the stop {t['stop']}."}
-        # 2) risk guard
-        risk_amt = abs(t["entry"] - t["stop"]) * qty if t["kind"] != "spread" else t["max_loss"] * size_factor
-        ok, why = self.guard.can_open(risk_amt)
-        if not ok:
-            return {"ok": False, "msg": f"Blocked by risk rules: {why}"}
-        # 3) margin
-        need = t.get("margin_est", 0) * size_factor
-        if need and need > self.available_margin():
-            return {"ok": False, "msg": f"Blocked: estimated margin ₹{need:,.0f} exceeds available funds."}
-        # 4) send
+        # every order passes the 7-gate checklist on quotes fetched now (see gates.py)
+        res = self.gates.run(t, qty, stage="order")
+        if not res["ok"]:
+            return {"ok": False, "msg": "Not placed. " + describe(res)}
+        if res["size_factor"] < 1:                       # unproven setup → smaller order
+            unit = t["lot"] if t["kind"] in ("futures", "spread") else 1
+            qty = int(qty * res["size_factor"] // unit) * unit
+            if qty < unit:
+                return {"ok": False, "msg": "Not placed. Unproven setup must trade smaller, and one lot can't be split. Use the cash trade."}
+        risk_amt = abs(t["entry"] - t["stop"]) * qty if t["kind"] != "spread" else t["max_loss"] * qty / (t["lots"] * t["lot"])
+        # send
         if t["kind"] == "spread":
             oid1 = self.place(exchange="NFO", tradingsymbol=t["buy_symbol"], transaction_type="BUY",
                               quantity=qty, product="NRML", order_type="LIMIT", price=t["buy_limit"], validity="DAY")
@@ -174,7 +168,7 @@ class KiteExec:
                                   quantity=qty, product=product, order_type="LIMIT", price=t["max_entry"], validity="DAY")
             rec = {"kind": t["kind"], "entry_oid": oid1, "status": "ENTRY_SENT", "t": t, "qty": qty,
                    "product": product, "opened": datetime.now().isoformat()}
-        self.guard.on_open(risk_amt)
+        rec["risk_amt"] = risk_amt
         self.trades["items"][oid1] = rec
         self._save()
         if t["kind"] == "spread":
@@ -240,7 +234,6 @@ class KiteExec:
                             pass
                         px = float(done.get("average_price") or 0)
                         pnl = (px - r["fill"]) * r["qty"] * (1 if buy else -1)
-                        self.guard.on_close(abs(t["entry"] - t["stop"]) * r["qty"], pnl)
                         r.update(status=label, exit=px, pnl=round(pnl))
                         msgs.append(f"{'🎯' if label == 'TARGET HIT' else '🛑'} {label} {t['tradingsymbol']} @ {px} · P&L ₹{pnl:,.0f}")
                         break

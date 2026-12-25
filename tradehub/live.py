@@ -429,7 +429,10 @@ class Scanner:
     def _fire(self, key, title, body, prio, now, sym, ticket=None):
         bot = getattr(self, "bot", None)
         if bot and ticket:                                   # one-tap approval ticket on Telegram
-            bot.offer(ticket, f"{title}\n{body}")
+            if not bot.offer(ticket, f"{title}\n{body}"):      # a gate said no → logged, no alert, cooldown applies
+                self.state["last"][key] = now.isoformat()
+                self._save()
+                return
             if self.cfg.get("alerts", {}).get("ntfy_topic"):
                 notify.send(self.cfg, title, "Approve / skip in Telegram.\n" + body, prio, key=None, tags="rotating_light",
                             actions=_links(sym), channels=("ntfy",))

@@ -46,7 +46,7 @@ class PaperBroker:
         size = position_size(self.cfg, entry, stop, regime_mult, intraday)
         ok, why = self.guard.can_open(size.get("risk_amt", 0))
         rec = {"ts": datetime.now().isoformat(timespec="seconds"), "mode": "paper", "symbol": symbol,
-               "side": side, "entry": entry, "stop": stop, "target": target, **size, "accepted": ok, "reason": why}
+               "side": side, "intraday": intraday, "entry": entry, "stop": stop, "target": target, **size, "accepted": ok, "reason": why}
         if ok and size["qty"] > 0:
             self.guard.on_open(size["risk_amt"])
         with self.log.open("a") as f:

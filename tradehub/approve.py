@@ -83,7 +83,7 @@ def make_pending(sig: dict, size: dict, cfg: dict, kind: str = "stock", spread: 
     exp = (datetime.now() + timedelta(minutes=cfg.get("approval", {}).get("expiry_min", 5))).isoformat()
     buy = sig["side"] == "LONG"
     t = {"id": uuid.uuid4().hex[:8], "kind": kind, "side": sig["side"], "horizon": "intraday",
-         "score": sig["score"], "trigger": sig["trigger"], "expires": exp, "created": datetime.now().isoformat()}
+         "score": sig["score"], "trigger": sig["trigger"], "bar_time": sig.get("time"), "expires": exp, "created": datetime.now().isoformat()}
     if kind == "spread":
         t.update(exchange="NFO", tradingsymbol=None, underlying=spread["index"], expiry=spread["expiry"],
                  k_buy=spread["k1"], k_sell=spread["k2"], opt=spread["opt"],
@@ -133,14 +133,33 @@ class ApprovalBot:
         if self.live:
             from .execution import KiteExec
             self.exec = KiteExec(cfg)
+            self.gates = self.exec.gates
+        else:
+            from .gates import Checklist, PaperSource
+            self.gates = Checklist(cfg, PaperSource(cfg))
         self._confirm_kill = None
 
     # called by the live scanner
-    def offer(self, t: dict, body: str):
+    def offer(self, t: dict, body: str) -> bool:
+        """Runs the 7 gates, then sends the ticket. Blocked tickets are logged and get no Approve button."""
         if self.paused:
-            return
+            return False
+        from .gates import describe
+        if t["kind"] == "spread" and self.exec:          # the gates need the real contracts
+            try:
+                t = {**t, "buy_symbol": self.exec.resolve_option(t["underlying"], t["expiry"], t["k_buy"], t["opt"])[0],
+                     "sell_symbol": self.exec.resolve_option(t["underlying"], t["expiry"], t["k_sell"], t["opt"])[0]}
+            except Exception as e:
+                print(f"  gates: {t['underlying']} spread dropped, contracts not found ({e})")
+                return False
+        res = self.gates.run(t, t["lots"] * t["lot"] if t["kind"] == "spread" else t["qty"], stage="signal")
+        if not res["ok"]:
+            print(f"  gates: {t['underlying']} {t['side']} blocked. {describe(res)}")
+            return False
+        body += "\n\n" + describe(res)
         mode = "" if self.live else "\n(PAPER mode — approving records a paper trade; set broker.mode: live to trade.)"
         self.tg.send(ticket_text(t, body) + mode, buttons(t))
+        return True
 
     def _handle_cb(self, cb):
         if str(cb["message"]["chat"]["id"]) != self.tg.chat:
@@ -181,7 +200,13 @@ class ApprovalBot:
                 res = {"ok": False, "msg": f"Order failed: {e}"}
         else:
             from .broker import PaperBroker
-            if t["kind"] == "spread":
+            from .gates import describe
+            unit = (t.get("lot") or 1) if t["kind"] != "stock" else 1
+            n = int((t["lots"] if t["kind"] != "stock" else t["qty"]) * factor) * unit
+            gate = self.gates.run(t, n, stage="order")
+            if not gate["ok"]:
+                res = {"ok": False, "msg": "Not placed. " + describe(gate)}
+            elif t["kind"] == "spread":
                 res = {"ok": True, "msg": f"Paper spread recorded: buy {t['buy_label']} @≤{t['buy_limit']}, "
                                           f"sell {t['sell_label']} @≥{t['sell_limit']}, {max(1, int(t['lots'] * factor))} lot(s)."}
             else:

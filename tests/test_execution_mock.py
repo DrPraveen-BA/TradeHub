@@ -19,6 +19,12 @@ class FakeKite:
     def margins(self): return {"equity": {"available": {"live_balance": 400000}}}
     def profile(self): return {"user_id": "AB1234", "user_name": "Praveen", "exchanges": ["NSE", "NFO"]}
     def positions(self): return {"net": []}
+    def quote(self, ks):
+        def one(k):
+            px = {"NFO:RELIANCE26DECFUT": FakeKite.px + 6, "NSE:NIFTY 50": 1300.5, "NFO:NIFTY26D0124000CE": 120.0, "NFO:NIFTY26D0124200CE": 45.0}.get(k, FakeKite.px)
+            return {"last_price": px, "timestamp": NOW, "volume": 5_000_000, "lower_circuit_limit": px * 0.9, "upper_circuit_limit": px * 1.1,
+                    "depth": {"buy": [{"price": px - 0.05, "quantity": 9000}], "sell": [{"price": px + 0.05, "quantity": 9000}]}}
+        return {k: one(k) for k in ks}
     def instruments(self, ex):
         e = (datetime.now() + timedelta(days=10)).date()
         return [{"tradingsymbol": "RELIANCE26DECFUT", "name": "RELIANCE", "expiry": e, "strike": 0, "instrument_type": "FUT", "lot_size": 500},
@@ -26,6 +32,14 @@ class FakeKite:
                 {"tradingsymbol": "NIFTY26D0124200CE", "name": "NIFTY", "expiry": e, "strike": 24200, "instrument_type": "CE", "lot_size": 75}]
 FakeKite.px = 1300.5
 sys.modules["kiteconnect"] = types.SimpleNamespace(KiteConnect=FakeKite)
+
+NOW = datetime(2026, 12, 23, 11, 0)            # a Wednesday session; the gates' clock is pinned to it
+from tradehub import freshness, gates
+freshness._fetch_nse_holidays = lambda: set()
+(work / "data/live_context.json").write_text(json.dumps({"date": "Tue 22 Dec 2026", "ban": [], "symbols": {}, "regime": {}}))
+(work / "journal").mkdir()
+gates.OUTCOMES.write_text(json.dumps({str(i): {"ts": f"2026-12-01T10:{i:02}", "date": "2026-12-01", "symbol": "X", "setup": "PDH break",
+                                               "passed": True, "gate": None, "reason": "", "result": "TARGET", "r": 0.5} for i in range(20)}))
 
 import yaml
 cfg = yaml.safe_load(open(ROOT / "config.yaml"))
@@ -39,10 +53,10 @@ class FakeTG:
     def edit(self, mid, text): sent.append(("EDIT", text))
     def answer(self, cid, text=""): pass
 bot = approve.ApprovalBot(cfg); bot.tg = FakeTG()
-ex = bot.exec; k = ex.kite
+ex = bot.exec; k = ex.kite; ex.gates.now = lambda: NOW
 
 sig = {"symbol": "RELIANCE", "side": "LONG", "price": 1300.0, "risk": 10.0, "stop": 1290.0, "t1": 1320.0, "t2": 1330.0,
-       "score": 88, "trigger": "PDH break"}
+       "score": 88, "trigger": "PDH break", "time": "10:55"}
 size = {"qty": 400, "lot": 500, "lots": 1, "fut_margin_est": 117000, "budget": 5000}
 t = approve.make_pending(sig, size, cfg, "stock")
 bot.offer(t, "BUY RELIANCE")
@@ -53,7 +67,7 @@ def cb(action, tid): return {"id": "c", "data": f"{action}:{tid}", "message": {"
 
 # 1) price ran away → skipped
 FakeKite.px = 1305.0
-bot._handle_cb(cb("ok", t["id"])); print(sent[-1][1]); assert "Skipped" in sent[-1][1] and k.n == 0
+bot._handle_cb(cb("ok", t["id"])); print(sent[-1][1]); assert "Gate 6 CHASE" in sent[-1][1] and k.n == 0
 # 2) normal approve
 t = approve.make_pending(sig, size, cfg, "stock"); FakeKite.px = 1300.5
 bot._handle_cb(cb("ok", t["id"])); print(sent[-1][1]); o = k.orders_["O1"]
@@ -87,7 +101,12 @@ n = len(sent); x = cb("ok", "zzz"); x["message"]["chat"]["id"] = 999; bot._handl
 print(ex.square_off_intraday()); print(ex.kill_switch()); print(ex.summary())
 # 8) paper mode
 cfg2 = json.loads(json.dumps(cfg)); cfg2["broker"]["mode"] = "paper"
-pb = approve.ApprovalBot(cfg2); pb.tg = FakeTG(); t = approve.make_pending(sig, size, cfg2, "stock")
+pb = approve.ApprovalBot(cfg2); pb.tg = FakeTG()
+import pandas as pd
+class FakeFeed:
+    def bars5(self, syms): return {s: pd.DataFrame({"Close": [1300.5]}, index=[NOW - timedelta(minutes=20)]) for s in syms}
+pb.gates = gates.Checklist(cfg2, gates.PaperSource(cfg2, FakeFeed()), clock=lambda: NOW)
+t = approve.make_pending(sig, size, cfg2, "stock")
 pb._handle_cb(cb("half", t["id"])); print(sent[-1][1]); assert "Paper" in sent[-1][1]
 print("\nALL EXECUTION TESTS PASSED")
 shutil.rmtree(work)
